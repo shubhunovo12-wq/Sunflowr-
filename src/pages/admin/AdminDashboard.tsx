@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MessageSquare,
   Plus,
@@ -17,9 +18,11 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   Users,
 } from 'lucide-react';
 import { BrandMark } from '../../components/BrandMark';
+import { ImagePickerField } from '../../components/ImagePickerField';
 import { SafeImage } from '../../components/SafeImage';
 import {
   addAdminUser,
@@ -59,6 +62,7 @@ import {
   type AdminSiteBundle,
 } from '../../lib/dataService';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL, CO_ADMIN_EMAILS } from '../../lib/firebase';
+import { uploadImageToStorage } from '../../lib/imageUpload';
 import { useRouter } from '../../lib/router';
 import {
   CIRCLE_STATUS_LABELS,
@@ -155,6 +159,8 @@ export function AdminDashboard({
   const [homeForm, setHomeForm] = useState<SitePageContent | null>(null);
   const [aboutForm, setAboutForm] = useState<SitePageContent | null>(null);
   const [newMedia, setNewMedia] = useState({ title: '', url: '', altText: '', category: 'general' as MediaAsset['category'] });
+  const [uploadingMediaFile, setUploadingMediaFile] = useState(false);
+  const [mediaUploadError, setMediaUploadError] = useState('');
   const [newAdmin, setNewAdmin] = useState({ uid: '', email: '', displayName: '' });
   const [adminError, setAdminError] = useState('');
   const [savingAdmin, setSavingAdmin] = useState(false);
@@ -280,9 +286,47 @@ export function AdminDashboard({
     }
     await addMediaAsset(newMedia);
     setNewMedia({ title: '', url: '', altText: '', category: 'general' });
+    setMediaUploadError('');
     await refresh();
-    flash('Media reference added.');
+    flash('Image saved to Media Library.');
   };
+
+  const handleUploadMediaFromDevice = async (file?: File | null) => {
+    if (!file) return;
+    setMediaUploadError('');
+    setUploadingMediaFile(true);
+    try {
+      const uploaded = await uploadImageToStorage(file, 'media');
+      const titleToUse = newMedia.title.trim() || uploaded.suggestedTitle;
+      const altToUse = newMedia.altText.trim() || titleToUse;
+      await addMediaAsset({
+        title: titleToUse,
+        url: uploaded.url,
+        altText: altToUse,
+        category: newMedia.category,
+      });
+      setNewMedia({ title: '', url: '', altText: '', category: 'general' });
+      await refresh();
+      flash('Image uploaded from device and added to Media Library.');
+    } catch (err) {
+      setMediaUploadError(err instanceof Error ? err.message : 'Could not upload image.');
+    } finally {
+      setUploadingMediaFile(false);
+    }
+  };
+
+  const handleRegisterUploadedAsset = useCallback(
+    async (asset: {
+      title: string;
+      url: string;
+      altText: string;
+      category: MediaAsset['category'];
+    }) => {
+      await addMediaAsset(asset);
+      await refresh();
+    },
+    [refresh]
+  );
 
   const handleAddAdmin = async () => {
     setAdminError('');
@@ -1174,13 +1218,57 @@ export function AdminDashboard({
           {/* MEDIA */}
           {!loading && bundle && tab === 'media' ? (
             <div className="space-y-6">
-              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-4">
-                <h2 className="text-base font-bold text-[#30245D]">Add Image Reference</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <input className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" placeholder="Title" value={newMedia.title} onChange={(e) => setNewMedia({ ...newMedia, title: e.target.value })} />
-                  <input className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" placeholder="https://... or /src/assets/images/..." value={newMedia.url} onChange={(e) => setNewMedia({ ...newMedia, url: e.target.value })} />
-                  <input className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" placeholder="Alt text" value={newMedia.altText} onChange={(e) => setNewMedia({ ...newMedia, altText: e.target.value })} />
-                  <button type="button" onClick={handleAddMedia} className="px-4 py-2 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] cursor-pointer">Add Media</button>
+              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-bold text-[#30245D]">Upload from Device / Gallery</h2>
+                    <p className="text-xs text-[#5C5470] mt-0.5">
+                      Pick any photo from your phone gallery or computer. It is automatically resized and added to your Media Library.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] whitespace-nowrap shrink-0 cursor-pointer">
+                    {uploadingMediaFile ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Upload className="w-4 h-4" />
+                    )}
+                    {uploadingMediaFile ? 'Uploading...' : 'Choose Image from Device'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingMediaFile}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        void handleUploadMediaFromDevice(file);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {mediaUploadError ? (
+                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5 break-words">
+                    {mediaUploadError}
+                  </p>
+                ) : null}
+
+                <div className="pt-4 border-t border-[#E6E1F0] space-y-3">
+                  <p className="text-xs font-semibold text-[#5C5470]">Optional details (used for upload or HTTPS link)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <input className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" placeholder="Title (auto if blank on upload)" value={newMedia.title} onChange={(e) => setNewMedia({ ...newMedia, title: e.target.value })} />
+                    <input className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" placeholder="Alt text" value={newMedia.altText} onChange={(e) => setNewMedia({ ...newMedia, altText: e.target.value })} />
+                    <select className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg bg-white" value={newMedia.category} onChange={(e) => setNewMedia({ ...newMedia, category: e.target.value as MediaAsset['category'] })}>
+                      <option value="general">General</option>
+                      <option value="community">Community</option>
+                      <option value="program">Program</option>
+                      <option value="event">Event</option>
+                      <option value="hero">Hero</option>
+                      <option value="about">About</option>
+                    </select>
+                    <input className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" placeholder="Or paste https:// image URL" value={newMedia.url} onChange={(e) => setNewMedia({ ...newMedia, url: e.target.value })} />
+                    <button type="button" onClick={handleAddMedia} className="px-4 py-2 text-sm font-semibold border border-[#30245D] text-[#30245D] rounded-lg hover:bg-[#30245D] hover:text-white transition-colors cursor-pointer">Save Link</button>
+                  </div>
                 </div>
               </div>
 
@@ -1570,20 +1658,13 @@ export function AdminDashboard({
                   onChange={(e) => setPartnerForm({ ...partnerForm, description: e.target.value })}
                 />
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <input
                     className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg md:col-span-2"
                     placeholder="Website URL (https://..., optional)"
                     maxLength={400}
                     value={partnerForm.websiteUrl}
                     onChange={(e) => setPartnerForm({ ...partnerForm, websiteUrl: e.target.value })}
-                  />
-                  <input
-                    className="px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg"
-                    placeholder="Logo URL (https://..., optional)"
-                    maxLength={600}
-                    value={partnerForm.logoUrl}
-                    onChange={(e) => setPartnerForm({ ...partnerForm, logoUrl: e.target.value })}
                   />
                   <div className="flex gap-2">
                     <select
@@ -1606,6 +1687,18 @@ export function AdminDashboard({
                     />
                   </div>
                 </div>
+
+                <ImagePickerField
+                  label="Partner logo"
+                  value={partnerForm.logoUrl}
+                  onChange={(url) => setPartnerForm({ ...partnerForm, logoUrl: url })}
+                  mediaOptions={bundle.media}
+                  folder="partners"
+                  maxDim={600}
+                  squarePreview
+                  optional
+                  onUploadedToLibrary={handleRegisterUploadedAsset}
+                />
 
                 <div className="flex justify-end">
                   <button
@@ -1972,6 +2065,7 @@ export function AdminDashboard({
         <CommunityEditor
           initial={editingComm === 'new' ? undefined : editingComm}
           mediaOptions={bundle.media}
+          onUploadedToLibrary={handleRegisterUploadedAsset}
           onSave={async (data, id) => { await upsertCommunity(data, id); await refresh(); flash('Community saved.'); }}
           onClose={() => setEditingComm(null)}
         />
@@ -1993,6 +2087,7 @@ export function AdminDashboard({
           initial={editingProg === 'new' ? undefined : editingProg}
           communities={bundle.communities}
           mediaOptions={bundle.media}
+          onUploadedToLibrary={handleRegisterUploadedAsset}
           onSave={async (data, id) => { await upsertProgram(data, id); await refresh(); flash('Activity saved.'); }}
           onClose={() => setEditingProg(null)}
         />
@@ -2003,6 +2098,7 @@ export function AdminDashboard({
           initial={editingEvt === 'new' ? undefined : editingEvt}
           communities={bundle.communities}
           mediaOptions={bundle.media}
+          onUploadedToLibrary={handleRegisterUploadedAsset}
           onSave={async (data, id) => { await upsertEvent(data, id); await refresh(); flash('Event saved.'); }}
           onClose={() => setEditingEvt(null)}
         />

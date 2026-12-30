@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { ImagePickerField } from '../../components/ImagePickerField';
 import {
   isValidSafeUrl,
   isValidWhatsAppInviteUrl,
@@ -63,11 +64,18 @@ function ModalShell({
 export function CommunityEditor({
   initial,
   mediaOptions,
+  onUploadedToLibrary,
   onSave,
   onClose,
 }: {
   initial?: Community;
   mediaOptions: MediaAsset[];
+  onUploadedToLibrary?: (asset: {
+    title: string;
+    url: string;
+    altText: string;
+    category: MediaAsset['category'];
+  }) => Promise<void> | void;
   onSave: (data: Omit<Community, 'id' | 'createdAt' | 'updatedAt'>, existingId?: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -165,20 +173,17 @@ export function CommunityEditor({
             <textarea className={inputCls} rows={2} value={participationInstructions} onChange={(e) => setParticipationInstructions(e.target.value)} />
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Cover image URL</label>
-            <input className={inputCls} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} list="media-urls-comm" />
-            <datalist id="media-urls-comm">
-              {mediaOptions.map((m) => (
-                <option key={m.id} value={m.url}>{m.title}</option>
-              ))}
-            </datalist>
-          </div>
-          <div>
-            <label className={labelCls}>Sort order</label>
-            <input type="number" className={`${inputCls} tabular-nums`} value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} />
-          </div>
+        <ImagePickerField
+          label="Cover image"
+          value={imageUrl}
+          onChange={setImageUrl}
+          mediaOptions={mediaOptions}
+          folder="communities"
+          onUploadedToLibrary={onUploadedToLibrary}
+        />
+        <div className="max-w-[180px]">
+          <label className={labelCls}>Sort order</label>
+          <input type="number" className={`${inputCls} tabular-nums`} value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} />
         </div>
         <div className="grid grid-cols-2 gap-4 items-center">
           <div>
@@ -385,12 +390,19 @@ export function ProgramEditor({
   initial,
   communities,
   mediaOptions,
+  onUploadedToLibrary,
   onSave,
   onClose,
 }: {
   initial?: Program;
   communities: Community[];
   mediaOptions: MediaAsset[];
+  onUploadedToLibrary?: (asset: {
+    title: string;
+    url: string;
+    altText: string;
+    category: MediaAsset['category'];
+  }) => Promise<void> | void;
   onSave: (data: Omit<Program, 'id' | 'createdAt' | 'updatedAt'>, existingId?: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -515,26 +527,24 @@ export function ProgramEditor({
             <input className={inputCls} value={audience} onChange={(e) => setAudience(e.target.value)} />
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Related community</label>
-            <select className={inputCls} value={relatedCommunityId} onChange={(e) => setRelatedCommunityId(e.target.value)}>
-              <option value="">None</option>
-              {communities.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Image URL (optional)</label>
-            <input className={inputCls} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} list="media-urls-prog" />
-            <datalist id="media-urls-prog">
-              {mediaOptions.map((m) => (
-                <option key={m.id} value={m.url}>{m.title}</option>
-              ))}
-            </datalist>
-          </div>
+        <div>
+          <label className={labelCls}>Related community</label>
+          <select className={inputCls} value={relatedCommunityId} onChange={(e) => setRelatedCommunityId(e.target.value)}>
+            <option value="">None</option>
+            {communities.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
         </div>
+        <ImagePickerField
+          label="Activity image"
+          value={imageUrl}
+          onChange={setImageUrl}
+          mediaOptions={mediaOptions}
+          folder="programs"
+          optional
+          onUploadedToLibrary={onUploadedToLibrary}
+        />
         <div>
           <label className={labelCls}>Post-session updates</label>
           <textarea className={inputCls} rows={2} value={postSessionUpdates} onChange={(e) => setPostSessionUpdates(e.target.value)} />
@@ -570,12 +580,19 @@ export function EventEditor({
   initial,
   communities,
   mediaOptions,
+  onUploadedToLibrary,
   onSave,
   onClose,
 }: {
   initial?: SunflowrEvent;
   communities: Community[];
   mediaOptions: MediaAsset[];
+  onUploadedToLibrary?: (asset: {
+    title: string;
+    url: string;
+    altText: string;
+    category: MediaAsset['category'];
+  }) => Promise<void> | void;
   onSave: (data: Omit<SunflowrEvent, 'id' | 'createdAt' | 'updatedAt'>, existingId?: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -707,26 +724,23 @@ export function EventEditor({
           <label className={labelCls}>Participation instructions</label>
           <input className={inputCls} value={participationInfo} onChange={(e) => setParticipationInfo(e.target.value)} />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Related community</label>
-            <select className={inputCls} value={relatedCommunityId} onChange={(e) => setRelatedCommunityId(e.target.value)}>
-              <option value="">None</option>
-              {communities.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Cover image URL</label>
-            <input className={inputCls} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} list="media-urls-evt" />
-            <datalist id="media-urls-evt">
-              {mediaOptions.map((m) => (
-                <option key={m.id} value={m.url}>{m.title}</option>
-              ))}
-            </datalist>
-          </div>
+        <div>
+          <label className={labelCls}>Related community</label>
+          <select className={inputCls} value={relatedCommunityId} onChange={(e) => setRelatedCommunityId(e.target.value)}>
+            <option value="">None</option>
+            {communities.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
         </div>
+        <ImagePickerField
+          label="Cover image"
+          value={imageUrl}
+          onChange={setImageUrl}
+          mediaOptions={mediaOptions}
+          folder="events"
+          onUploadedToLibrary={onUploadedToLibrary}
+        />
         <div>
           <label className={labelCls}>Post-event updates</label>
           <textarea className={inputCls} rows={2} value={postUpdates} onChange={(e) => setPostUpdates(e.target.value)} />

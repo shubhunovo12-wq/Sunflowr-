@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, Bookmark, Hand, Search, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Bookmark, Hand, X } from 'lucide-react';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { Reveal } from '../components/Reveal';
 import { SafeImage } from '../components/SafeImage';
@@ -8,7 +8,6 @@ import { useRouter } from '../lib/router';
 import type {
   Community,
   Program,
-  ProgramFormat,
   ProgramKind,
   SavedItem,
 } from '../types/sunflowr';
@@ -20,15 +19,6 @@ interface EducationPageProps {
   onToggleSave: (item: Omit<SavedItem, 'key' | 'savedAt'>) => void;
 }
 
-const SECTION_TABS: { id: string; label: string; kind?: ProgramKind }[] = [
-  { id: 'all', label: 'All Sections' },
-  { id: 'sessions', label: 'Sessions', kind: 'session' },
-  { id: 'discussions', label: 'Discussions', kind: 'discussion' },
-  { id: 'knowledge', label: 'Knowledge Sharing', kind: 'knowledge' },
-  { id: 'volunteering', label: 'Volunteering', kind: 'volunteering' },
-  { id: 'learning', label: 'Learning Activities', kind: 'learning' },
-];
-
 export function EducationPage({
   programs,
   communities,
@@ -36,29 +26,10 @@ export function EducationPage({
   onToggleSave,
 }: EducationPageProps) {
   const { navigate } = useRouter();
-  const [activeTab, setActiveTab] = useState('all');
-  const [formatFilter, setFormatFilter] = useState<'all' | ProgramFormat>('all');
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
   const [showProposalModal, setShowProposalModal] = useState(false);
 
-  const filteredPrograms = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return programs.filter((p) => {
-      if (formatFilter !== 'all' && p.format !== formatFilter) return false;
-      if (q) {
-        return (
-          p.title.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          p.summary.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [programs, formatFilter, searchQuery]);
-
-  const byKind = (kind: ProgramKind) => filteredPrograms.filter((p) => p.kind === kind);
+  const byKind = (kind: ProgramKind) => programs.filter((p) => p.kind === kind);
   const findCommunity = (id: string) => communities.find((c) => c.id === id);
 
   const sessions = byKind('session');
@@ -66,8 +37,6 @@ export function EducationPage({
   const knowledgeItems = byKind('knowledge');
   const volunteeringItems = byKind('volunteering');
   const learningItems = byKind('learning');
-
-  const showSection = (id: string) => activeTab === 'all' || activeTab === id;
 
   return (
     <div>
@@ -84,66 +53,11 @@ export function EducationPage({
             A broader space for educational participation — spanning structured learning sessions, honest open discussions, peer knowledge sharing, direct volunteering, and hands-on group activities.
           </p>
 
-          {/* Interactive segmented filter bar */}
-          <div className="mt-10 flex flex-wrap items-center gap-1.5 bg-white/10 backdrop-blur-xs p-1.5 border border-white/20 rounded-xl w-fit max-w-full">
-            {SECTION_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-[#F4C542] text-[#201B2B]'
-                    : 'text-white/85 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Search & Format Filter Bar */}
-          <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="w-4 h-4 text-white/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search sessions, topics, skills..."
-                className="w-full pl-10 pr-9 py-2 text-sm bg-white/12 border border-white/20 rounded-xl text-white placeholder:text-white/55 outline-none focus:border-[#F4C542]"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['all', 'Online', 'Offline', 'Hybrid', 'Ongoing'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setFormatFilter(fmt)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    formatFilter === fmt
-                      ? 'bg-white text-[#30245D]'
-                      : 'bg-white/10 text-white/80 hover:bg-white/20'
-                  }`}
-                >
-                  {fmt === 'all' ? 'All formats' : fmt}
-                </button>
-              ))}
-            </div>
+          <div className="mt-7">
             <button
               type="button"
               onClick={() => navigate('/communities#circle-proposals')}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F4C542] hover:underline whitespace-nowrap shrink-0 cursor-pointer sm:ml-auto"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F4C542] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Hand className="w-4 h-4" />
               Vote on upcoming mini-circles
@@ -153,9 +67,8 @@ export function EducationPage({
       </section>
 
       {/* A. Educational Sessions */}
-      {showSection('sessions') ? (
-        <section id="sessions" className="bg-white border-b border-[#E6E1F0]">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
+      <section id="sessions" className="bg-white border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
             <Reveal>
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                 <div>
@@ -238,14 +151,12 @@ export function EducationPage({
                 })}
               </div>
             </Reveal>
-          </div>
-        </section>
-      ) : null}
+        </div>
+      </section>
 
       {/* B. Discussions & Conversations */}
-      {showSection('discussions') ? (
-        <section id="discussions" className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
+      <section id="discussions" className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
             <Reveal>
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                 <div>
@@ -294,14 +205,12 @@ export function EducationPage({
                 ))}
               </div>
             </Reveal>
-          </div>
-        </section>
-      ) : null}
+        </div>
+      </section>
 
       {/* C. Knowledge Sharing */}
-      {showSection('knowledge') ? (
-        <section id="knowledge" className="bg-white border-b border-[#E6E1F0]">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
+      <section id="knowledge" className="bg-white border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
             <Reveal>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
                 <div className="lg:col-span-5">
@@ -344,14 +253,12 @@ export function EducationPage({
                 </div>
               </div>
             </Reveal>
-          </div>
-        </section>
-      ) : null}
+        </div>
+      </section>
 
       {/* D. Education Volunteering */}
-      {showSection('volunteering') ? (
-        <section id="volunteering" className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
+      <section id="volunteering" className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
             <Reveal>
               <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">04</p>
               <h2 className="text-3xl font-bold text-[#30245D]">Education Volunteering</h2>
@@ -411,14 +318,12 @@ export function EducationPage({
                 </button>
               </div>
             </Reveal>
-          </div>
-        </section>
-      ) : null}
+        </div>
+      </section>
 
       {/* E. Learning Activities & Experiences */}
-      {showSection('learning') ? (
-        <section id="learning" className="bg-white">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
+      <section id="learning" className="bg-white">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
             <Reveal>
               <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">05</p>
               <h2 className="text-3xl font-bold text-[#30245D]">
@@ -466,9 +371,8 @@ export function EducationPage({
                 </article>
               </div>
             </Reveal>
-          </div>
-        </section>
-      ) : null}
+        </div>
+      </section>
 
       {/* Program detail modal */}
       {selectedProgram ? (
