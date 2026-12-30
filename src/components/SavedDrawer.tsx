@@ -7,7 +7,7 @@ const KIND_LABELS: Record<SavedItem['kind'], string> = {
   community: 'Community',
   event: 'Event',
   program: 'Activity',
-  note: 'Table Note',
+  article: 'Article',
   circle: 'Circle Proposal',
 };
 
@@ -63,7 +63,7 @@ export function SavedDrawer({ open, onClose, items, onRemove }: SavedDrawerProps
                   <Bookmark className="w-8 h-8 text-[#E6E1F0] mx-auto mb-3" />
                   <p className="text-sm font-semibold text-[#30245D]">Nothing saved yet</p>
                   <p className="text-xs text-[#5C5470] mt-1.5 leading-relaxed">
-                    Tap the bookmark icon on any community, session, event, circle proposal, or Table note to keep it here in your browser — no account needed.
+                    Tap the bookmark icon on any community, session, event, circle proposal, or article to keep it here in your browser — no account needed.
                   </p>
                 </div>
               ) : (

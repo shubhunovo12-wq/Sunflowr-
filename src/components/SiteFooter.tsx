@@ -17,10 +17,10 @@ export function SiteFooter({ settings }: SiteFooterProps) {
 
   return (
     <footer className="bg-[#30245D] text-white border-t border-[#44357A]">
-      <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-20">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 lg:gap-10">
+      <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 lg:py-16">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
           {/* Brand column */}
-          <div className="md:col-span-5">
+          <div className="md:col-span-7">
             <button
               type="button"
               onClick={() => navigate('/')}
@@ -33,7 +33,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
             <p className="mt-2 text-sm font-medium text-[#F4C542]">
               {settings.tagline || 'Connect. Grow. Create Change.'}
             </p>
-            <p className="mt-5 text-sm text-white/80 leading-relaxed max-w-md">
+            <p className="mt-4 text-sm text-white/80 leading-relaxed max-w-md">
               {settings.shortIntro}
             </p>
             <div className="mt-6">
@@ -42,36 +42,14 @@ export function SiteFooter({ settings }: SiteFooterProps) {
             </div>
           </div>
 
-          {/* Navigation */}
-          <div className="md:col-span-3">
-            <h2 className="text-sm font-semibold text-white mb-4">Explore</h2>
-            <ul className="space-y-3 text-sm text-white/80">
-              {[
-                { label: 'Home', path: '/' },
-                { label: 'About Us', path: '/about' },
-                { label: 'Education & Volunteering', path: '/education' },
-                { label: 'Communities', path: '/communities' },
-                { label: 'Events & Activities', path: '/events' },
-                { label: 'Contact Us', path: '/contact' },
-              ].map((link) => (
-                <li key={link.path}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(link.path)}
-                    className="hover:text-[#F4C542] transition-colors cursor-pointer"
-                  >
-                    {link.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Contact */}
-          <div className="md:col-span-4">
+          {/* Contact & 2 essential links */}
+          <div className="md:col-span-5">
             <h2 className="text-sm font-semibold text-white mb-4">Connect</h2>
             <div className="space-y-3 text-sm text-white/80">
-              <p>{settings.locationLabel || 'Independent Community Platform'}</p>
+              {settings.locationLabel &&
+              !/^Independent Community Platform(\s*·\s*India)?$/i.test(settings.locationLabel.trim()) ? (
+                <p>{settings.locationLabel}</p>
+              ) : null}
               {settings.contactEmail && isValidEmail(settings.contactEmail) ? (
                 <p>
                   <a
@@ -81,25 +59,30 @@ export function SiteFooter({ settings }: SiteFooterProps) {
                     {settings.contactEmail.trim()}
                   </a>
                 </p>
-              ) : (
-                <p className="text-white/65">
-                  Reach out anytime through the{' '}
-                  <button
-                    type="button"
-                    onClick={() => navigate('/contact')}
-                    className="underline underline-offset-4 hover:text-[#F4C542] cursor-pointer"
-                  >
-                    contact form
-                  </button>
-                  .
-                </p>
-              )}
+              ) : null}
               {settings.whatsappContact ? (
                 <p className="text-white/80">WhatsApp: {settings.whatsappContact}</p>
               ) : null}
 
+              <div className="pt-2 flex flex-wrap items-center gap-5 text-sm font-medium">
+                <button
+                  type="button"
+                  onClick={() => navigate('/about')}
+                  className="text-white hover:text-[#F4C542] underline underline-offset-4 transition-colors cursor-pointer"
+                >
+                  About Us
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/contact')}
+                  className="text-white hover:text-[#F4C542] underline underline-offset-4 transition-colors cursor-pointer"
+                >
+                  Contact Us
+                </button>
+              </div>
+
               {hasSocial ? (
-                <div className="pt-3 flex flex-wrap items-center gap-5">
+                <div className="pt-2 flex flex-wrap items-center gap-5">
                   {settings.instagramUrl && isValidSafeUrl(settings.instagramUrl) ? (
                     <a
                       href={settings.instagramUrl}

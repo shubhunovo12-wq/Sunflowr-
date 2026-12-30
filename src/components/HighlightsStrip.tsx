@@ -4,9 +4,8 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Hand,
-  MessageSquareHeart,
+  PenLine,
   Share2,
   Sparkles,
   X,
@@ -14,10 +13,10 @@ import {
 import { useRouter } from '../lib/router';
 import { buildWhatsAppShareUrl } from '../lib/shareUtils';
 import type {
+  Article,
   CircleProposal,
   Community,
   SunflowrEvent,
-  TableNote,
 } from '../types/sunflowr';
 import { SafeImage } from './SafeImage';
 
@@ -37,71 +36,46 @@ interface HighlightSlide {
 interface HighlightsStripProps {
   communities: Community[];
   events: SunflowrEvent[];
-  tableNotes: TableNote[];
+  articles: Article[];
   circleProposals: CircleProposal[];
-  onJumpToMatcher?: () => void;
-  onJumpToTable?: () => void;
   onJumpToCircles?: () => void;
 }
 
 export function HighlightsStrip({
   communities,
   events,
-  tableNotes,
+  articles,
   circleProposals,
-  onJumpToMatcher,
-  onJumpToTable,
   onJumpToCircles,
 }: HighlightsStripProps) {
   const { navigate } = useRouter();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const featuredNote = tableNotes.find((n) => n.featured) || tableNotes[0];
+  const featuredArticle = articles.find((a) => a.featured) || articles[0];
   const topCircle = [...circleProposals].sort((a, b) => b.handCount - a.handCount)[0];
   const nextEvent = events.find((e) => e.eventStatus !== 'cancelled' && e.eventStatus !== 'completed');
 
+  const educationCommunity =
+    communities.find((c) => c.slug.includes('education') || c.name.toLowerCase().includes('education')) ||
+    communities[0];
+  const chessCommunity =
+    communities.find((c) => c.slug.includes('chess') || c.name.toLowerCase().includes('chess')) ||
+    communities.find((c) => c.id !== educationCommunity?.id);
+
   const slides: HighlightSlide[] = [
-    {
-      id: 'find-fit',
-      label: 'Find Your Fit',
-      eyebrow: '3-Click Personal Match',
-      title: 'Not sure where to start?',
-      body: 'Answer three quick questions about your interests, participation style, and format — we will match you to the right community, WhatsApp group, and session.',
-      ctaLabel: 'Open Matcher',
-      ctaTarget: onJumpToMatcher ? '#matcher' : '/communities#fit-matcher',
-      imageUrl: communities[0]?.imageUrl,
-      accent: 'yellow',
-      icon: Compass,
-    },
-    ...(featuredNote
+    ...(educationCommunity
       ? [
           {
-            id: 'table-prompt',
-            label: 'Table Prompt',
-            eyebrow: 'The Sunflowr Table',
-            title: featuredNote.authorName,
-            body: featuredNote.message,
-            ctaLabel: 'Read & Pin a Note',
-            ctaTarget: onJumpToTable ? '#sunflowr-table' : '/communities#sunflowr-table',
-            imageUrl: communities[2]?.imageUrl || communities[0]?.imageUrl,
+            id: `comm-${educationCommunity.id}`,
+            label: 'Education',
+            eyebrow: 'Learning & Volunteering',
+            title: educationCommunity.name,
+            body: educationCommunity.shortDescription,
+            ctaLabel: 'Explore Education',
+            ctaTarget: `/communities/${educationCommunity.slug}`,
+            imageUrl: educationCommunity.imageUrl,
             accent: 'purple' as const,
-            icon: MessageSquareHeart,
-          },
-        ]
-      : []),
-    ...(topCircle
-      ? [
-          {
-            id: 'top-circle',
-            label: 'Raise a Hand',
-            eyebrow: `${topCircle.handCount} / ${topCircle.targetHands} hands raised`,
-            title: topCircle.title,
-            body: topCircle.description,
-            ctaLabel: 'Count Me In',
-            ctaTarget: onJumpToCircles ? '#circle-proposals' : '/communities#circle-proposals',
-            imageUrl: communities[3]?.imageUrl || communities[0]?.imageUrl,
-            accent: 'yellow' as const,
-            icon: Hand,
+            icon: Sparkles,
           },
         ]
       : []),
@@ -109,44 +83,72 @@ export function HighlightsStrip({
       ? [
           {
             id: 'next-event',
-            label: 'Next Gathering',
+            label: 'Events',
             eyebrow: `${nextEvent.format} · ${nextEvent.dateLabel}`,
             title: nextEvent.title,
             body: nextEvent.shortDescription,
             ctaLabel: 'View Event Details',
             ctaTarget: `/events/${nextEvent.slug}`,
             imageUrl: nextEvent.imageUrl,
+            accent: 'yellow' as const,
+            icon: Sparkles,
+          },
+        ]
+      : []),
+    ...(chessCommunity
+      ? [
+          {
+            id: `comm-${chessCommunity.id}`,
+            label: 'Chess',
+            eyebrow: 'Community Group',
+            title: chessCommunity.name,
+            body: chessCommunity.shortDescription,
+            ctaLabel: 'Explore Chess',
+            ctaTarget: `/communities/${chessCommunity.slug}`,
+            imageUrl: chessCommunity.imageUrl,
             accent: 'purple' as const,
             icon: Sparkles,
           },
         ]
       : []),
-    ...(communities.slice(0, 2).map((c) => ({
-      id: `comm-${c.id}`,
-      label: c.name.split(' ')[0],
-      eyebrow: 'Community Space',
-      title: c.name,
-      body: c.shortDescription,
-      ctaLabel: 'Explore Community',
-      ctaTarget: `/communities/${c.slug}`,
-      imageUrl: c.imageUrl,
-      accent: 'purple' as const,
-      icon: Sparkles,
-    }))),
+    ...(featuredArticle
+      ? [
+          {
+            id: 'featured-article',
+            label: 'Articles',
+            eyebrow: `Articles · ${featuredArticle.category}`,
+            title: featuredArticle.title,
+            body: featuredArticle.summary,
+            ctaLabel: 'Read Article',
+            ctaTarget: `/articles/${featuredArticle.slug}`,
+            imageUrl: featuredArticle.imageUrl || communities[0]?.imageUrl,
+            accent: 'yellow' as const,
+            icon: PenLine,
+          },
+        ]
+      : []),
+    ...(topCircle
+      ? [
+          {
+            id: 'top-circle',
+            label: 'Vote Ideas',
+            eyebrow: `${topCircle.handCount} / ${topCircle.targetHands} votes for next session`,
+            title: topCircle.title,
+            body: topCircle.description,
+            ctaLabel: 'Vote for This Idea',
+            ctaTarget: onJumpToCircles ? '#circle-proposals' : '/communities#circle-proposals',
+            imageUrl: communities[3]?.imageUrl || communities[0]?.imageUrl,
+            accent: 'purple' as const,
+            icon: Hand,
+          },
+        ]
+      : []),
   ];
 
   const activeSlide = activeIndex !== null ? slides[activeIndex] : null;
 
   const handleCta = (slide: HighlightSlide) => {
     setActiveIndex(null);
-    if (slide.id === 'find-fit' && onJumpToMatcher) {
-      onJumpToMatcher();
-      return;
-    }
-    if (slide.id === 'table-prompt' && onJumpToTable) {
-      onJumpToTable();
-      return;
-    }
     if (slide.id === 'top-circle' && onJumpToCircles) {
       onJumpToCircles();
       return;
@@ -190,7 +192,7 @@ export function HighlightsStrip({
                     />
                   </span>
                 </span>
-                <span className="text-xs font-semibold text-[#201B2B] max-w-[78px] truncate">
+                <span className="text-xs font-semibold text-[#201B2B] whitespace-nowrap">
                   {slide.label}
                 </span>
               </button>

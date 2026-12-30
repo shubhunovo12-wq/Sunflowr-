@@ -6,25 +6,24 @@ import {
   Calendar,
   Hand,
   MessageCircle,
-  MessageSquareHeart,
+  PenLine,
   Search,
   Users,
   X,
 } from 'lucide-react';
 import { useRouter } from '../lib/router';
-import {
-  TABLE_NOTE_CATEGORY_LABELS,
-  type CircleProposal,
-  type Community,
-  type Program,
-  type SunflowrEvent,
-  type TableNote,
-  type WhatsAppGroup,
+import type {
+  Article,
+  CircleProposal,
+  Community,
+  Program,
+  SunflowrEvent,
+  WhatsAppGroup,
 } from '../types/sunflowr';
 
 interface SearchResult {
   key: string;
-  kind: 'community' | 'group' | 'program' | 'event' | 'note' | 'circle';
+  kind: 'community' | 'group' | 'program' | 'event' | 'article' | 'circle';
   title: string;
   subtitle: string;
   target: string;
@@ -37,18 +36,18 @@ interface GlobalSearchModalProps {
   groups: WhatsAppGroup[];
   programs: Program[];
   events: SunflowrEvent[];
-  tableNotes: TableNote[];
+  articles: Article[];
   circleProposals: CircleProposal[];
 }
 
 const FILTER_CHIPS: { id: 'all' | SearchResult['kind']; label: string }[] = [
   { id: 'all', label: 'All' },
+  { id: 'article', label: 'Articles' },
   { id: 'community', label: 'Communities' },
   { id: 'group', label: 'WhatsApp Groups' },
   { id: 'program', label: 'Education' },
   { id: 'event', label: 'Events' },
   { id: 'circle', label: 'Circles' },
-  { id: 'note', label: 'Table Notes' },
 ];
 
 export function GlobalSearchModal({
@@ -58,7 +57,7 @@ export function GlobalSearchModal({
   groups,
   programs,
   events,
-  tableNotes,
+  articles,
   circleProposals,
 }: GlobalSearchModalProps) {
   const { navigate } = useRouter();
@@ -124,15 +123,15 @@ export function GlobalSearchModal({
         subtitle: `${c.format} · ${c.durationLabel} · ${c.handCount}/${c.targetHands} hands raised`,
         target: '/communities#circle-proposals',
       })),
-      ...tableNotes.map((n) => ({
-        key: `note:${n.id}`,
-        kind: 'note' as const,
-        title: `${TABLE_NOTE_CATEGORY_LABELS[n.category]} · ${n.authorName}`,
-        subtitle: n.message,
-        target: '/communities#sunflowr-table',
+      ...articles.map((a) => ({
+        key: `article:${a.id}`,
+        kind: 'article' as const,
+        title: a.title,
+        subtitle: `${a.category} · ${a.authorName} · ${a.readMinutes} min read`,
+        target: `/articles/${a.slug}`,
       })),
     ];
-  }, [communities, groups, programs, events, circleProposals, tableNotes]);
+  }, [communities, groups, programs, events, circleProposals, articles]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -161,8 +160,8 @@ export function GlobalSearchModal({
         return <Calendar className="w-4 h-4 text-[#30245D]" />;
       case 'circle':
         return <Hand className="w-4 h-4 text-[#30245D]" />;
-      case 'note':
-        return <MessageSquareHeart className="w-4 h-4 text-[#30245D]" />;
+      case 'article':
+        return <PenLine className="w-4 h-4 text-[#30245D]" />;
     }
   };
 
@@ -194,7 +193,7 @@ export function GlobalSearchModal({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search communities, WhatsApp groups, sessions, events, or notes..."
+                placeholder="Search articles, communities, WhatsApp groups, sessions, or events..."
                 className="flex-1 text-sm sm:text-base text-[#201B2B] placeholder:text-[#5C5470]/70 outline-none bg-transparent"
               />
               <button

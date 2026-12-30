@@ -3,14 +3,8 @@ import { ArrowRight, Bookmark, Hand, X } from 'lucide-react';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { Reveal } from '../components/Reveal';
 import { SafeImage } from '../components/SafeImage';
-import { VOLUNTEERING_TABLE_ROWS } from '../data/starterContent';
 import { useRouter } from '../lib/router';
-import type {
-  Community,
-  Program,
-  ProgramKind,
-  SavedItem,
-} from '../types/sunflowr';
+import type { Community, Program, SavedItem } from '../types/sunflowr';
 
 interface EducationPageProps {
   programs: Program[];
@@ -29,60 +23,84 @@ export function EducationPage({
   const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
   const [showProposalModal, setShowProposalModal] = useState(false);
 
-  const byKind = (kind: ProgramKind) => programs.filter((p) => p.kind === kind);
   const findCommunity = (id: string) => communities.find((c) => c.id === id);
-
-  const sessions = byKind('session');
-  const discussions = byKind('discussion');
-  const knowledgeItems = byKind('knowledge');
-  const volunteeringItems = byKind('volunteering');
-  const learningItems = byKind('learning');
 
   return (
     <div>
-      {/* Header */}
+      {/* Compact Header */}
       <section className="banner-atmosphere text-white">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
-          <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#F4C542] mb-4">
-            Learn. Discuss. Share. Participate. Contribute.
-          </p>
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-14 lg:py-18">
           <h1 className="text-4xl lg:text-5xl font-extrabold text-white leading-[1.08] tracking-tight max-w-3xl">
             Education & Volunteering
           </h1>
-          <p className="mt-5 text-base sm:text-lg text-white/80 leading-relaxed max-w-2xl">
-            A broader space for educational participation — spanning structured learning sessions, honest open discussions, peer knowledge sharing, direct volunteering, and hands-on group activities.
+          <p className="mt-4 text-base sm:text-lg text-white/80 leading-relaxed max-w-2xl">
+            Explore everything currently open — sessions, discussions, knowledge sharing, and volunteering opportunities in one simple place.
           </p>
 
-          <div className="mt-7">
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate('/contact?type=Education+volunteering')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              Apply to Volunteer
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowProposalModal(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold border border-white/35 text-white rounded-lg hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              Propose a Session
+            </button>
             <button
               type="button"
               onClick={() => navigate('/communities#circle-proposals')}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F4C542] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F4C542] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] px-1"
             >
               <Hand className="w-4 h-4" />
-              Vote on upcoming mini-circles
+              Vote on mini-circles
             </button>
           </div>
         </div>
       </section>
 
-      {/* A. Educational Sessions */}
-      <section id="sessions" className="bg-white border-b border-[#E6E1F0]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
-            <Reveal>
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-                <div>
-                  <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">01</p>
-                  <h2 className="text-3xl font-bold text-[#30245D]">Educational Sessions</h2>
-                  <p className="mt-2 text-base text-[#5C5470] max-w-2xl">
-                    Organised learning sessions covering career awareness, communication, public speaking, digital literacy, leadership, entrepreneurship, and life skills.
-                  </p>
+      {/* Unified list of all available opportunities */}
+      <section className="bg-white border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-14 lg:py-18">
+          <Reveal>
+            {programs.length === 0 ? (
+              <div className="border border-[#E6E1F0] rounded-2xl bg-[#F5F3FA]/60 px-6 py-14 text-center">
+                <h2 className="text-xl font-bold text-[#30245D]">
+                  No activities listed right now
+                </h2>
+                <p className="mt-2 text-sm text-[#5C5470] max-w-md mx-auto">
+                  Check back soon, or reach out to volunteer or propose an activity.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/contact?type=Education+volunteering')}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] transition-colors cursor-pointer min-h-[44px]"
+                  >
+                    Apply to Volunteer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowProposalModal(true)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold border border-[#30245D] text-[#30245D] rounded-lg hover:bg-[#30245D] hover:text-white transition-colors cursor-pointer min-h-[44px]"
+                  >
+                    Propose a Session
+                  </button>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-                {sessions.map((item) => {
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
+                {programs.map((item) => {
                   const comm = findCommunity(item.relatedCommunityId);
+                  const saved = isSaved('program', item.id);
+                  const meta = [item.format, item.scheduleLabel].filter(Boolean).join(' · ');
+
                   return (
                     <article
                       id={`prog-${item.id}`}
@@ -91,8 +109,15 @@ export function EducationPage({
                     >
                       {item.imageUrl ? (
                         <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F5F3FA]">
-                          <SafeImage src={item.imageUrl} alt={item.title} className="w-full h-full group-hover:scale-105 transition-transform duration-500" />
-                          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#201B2B]/60 via-transparent to-transparent" />
+                          <SafeImage
+                            src={item.imageUrl}
+                            alt={item.title}
+                            className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-[#201B2B]/45 via-transparent to-transparent"
+                          />
                           <button
                             type="button"
                             onClick={() =>
@@ -100,39 +125,71 @@ export function EducationPage({
                                 kind: 'program',
                                 id: item.id,
                                 title: item.title,
-                                subtitle: `${item.category} · ${item.format}`,
+                                subtitle: meta || item.format,
                                 target: `/education#prog-${item.id}`,
                               })
                             }
-                            aria-label={isSaved('program', item.id) ? 'Remove bookmark' : 'Bookmark activity'}
+                            aria-label={saved ? 'Remove bookmark' : 'Bookmark activity'}
                             className={`absolute top-3.5 right-3.5 w-9 h-9 rounded-full backdrop-blur-xs flex items-center justify-center transition-colors cursor-pointer ${
-                              isSaved('program', item.id)
+                              saved
                                 ? 'bg-[#F4C542] text-[#201B2B]'
                                 : 'bg-black/35 text-white hover:bg-black/55'
                             }`}
                           >
-                            <Bookmark className="w-4 h-4" fill={isSaved('program', item.id) ? 'currentColor' : 'none'} />
+                            <Bookmark
+                              className="w-4 h-4"
+                              fill={saved ? 'currentColor' : 'none'}
+                            />
                           </button>
-                          <p className="absolute bottom-3.5 left-5 text-xs font-semibold text-[#F4C542]">
-                            {item.category} · {item.format}
-                          </p>
                         </div>
                       ) : null}
-                      <div className="p-6 lg:p-7 flex flex-col flex-1">
-                        <div className="text-xs text-[#5C5470]">
-                          {item.scheduleLabel}
+
+                      <div className="p-6 flex flex-col flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-xs font-medium text-[#5C5470]">
+                            {meta || item.format}
+                          </p>
+                          {!item.imageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onToggleSave({
+                                  kind: 'program',
+                                  id: item.id,
+                                  title: item.title,
+                                  subtitle: meta || item.format,
+                                  target: `/education#prog-${item.id}`,
+                                })
+                              }
+                              aria-label={saved ? 'Remove bookmark' : 'Bookmark activity'}
+                              className={`shrink-0 p-1.5 rounded-full transition-colors cursor-pointer ${
+                                saved
+                                  ? 'bg-[#F4C542] text-[#201B2B]'
+                                  : 'text-[#5C5470] hover:bg-[#F5F3FA]'
+                              }`}
+                            >
+                              <Bookmark
+                                className="w-4 h-4"
+                                fill={saved ? 'currentColor' : 'none'}
+                              />
+                            </button>
+                          ) : null}
                         </div>
-                        <h3 className="mt-2 text-xl font-bold text-[#30245D]">{item.title}</h3>
+
+                        <h2 className="mt-2 text-lg sm:text-xl font-bold text-[#30245D] leading-snug">
+                          {item.title}
+                        </h2>
                         <p className="mt-2.5 text-sm text-[#5C5470] leading-relaxed flex-1">
-                          {item.summary}
+                          {item.summary || item.description}
                         </p>
+
                         <div className="mt-5 pt-4 border-t border-[#F5F3FA] flex flex-wrap items-center justify-between gap-3">
                           <button
                             type="button"
                             onClick={() => setSelectedProgram(item)}
                             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 cursor-pointer"
                           >
-                            View details & enquire
+                            View details & participate
                             <ArrowRight className="w-4 h-4" />
                           </button>
                           {comm ? (
@@ -150,227 +207,39 @@ export function EducationPage({
                   );
                 })}
               </div>
-            </Reveal>
+            )}
+          </Reveal>
         </div>
       </section>
 
-      {/* B. Discussions & Conversations */}
-      <section id="discussions" className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
-            <Reveal>
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-                <div>
-                  <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">02</p>
-                  <h2 className="text-3xl font-bold text-[#30245D]">Discussions & Conversations</h2>
-                  <p className="mt-2 text-base text-[#5C5470] max-w-2xl">
-                    Open round-tables, panels, student conversations, and debates where different viewpoints are welcomed respectfully.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate('/communities/education-volunteering')}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Find discussion groups
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="divide-y divide-[#E6E1F0] border-t border-b border-[#E6E1F0]">
-                {discussions.map((disc) => (
-                  <article
-                    id={`prog-${disc.id}`}
-                    key={disc.id}
-                    className="py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
-                  >
-                    <div className="max-w-2xl">
-                      <div className="text-xs text-[#5C5470] flex flex-wrap items-center gap-2">
-                        <span>{disc.category}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{disc.format}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{disc.scheduleLabel}</span>
-                      </div>
-                      <h3 className="mt-2 text-xl font-bold text-[#30245D]">{disc.title}</h3>
-                      <p className="mt-2 text-sm text-[#5C5470] leading-relaxed">{disc.summary}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProgram(disc)}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold border border-[#30245D] text-[#30245D] rounded-lg hover:bg-[#30245D] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      Participation Details
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </Reveal>
-        </div>
-      </section>
-
-      {/* C. Knowledge Sharing */}
-      <section id="knowledge" className="bg-white border-b border-[#E6E1F0]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
-            <Reveal>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-                <div className="lg:col-span-5">
-                  <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">03</p>
-                  <h2 className="text-3xl font-bold text-[#30245D]">Knowledge Sharing</h2>
-                  <p className="mt-3 text-base text-[#5C5470] leading-relaxed">
-                    Have a useful skill, craft, or hard-won experience? Developers, teachers, entrepreneurs, professionals, artists, and volunteers can host guest talks, demonstrations, or peer-learning sessions.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowProposalModal(true)}
-                    className="mt-7 inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] transition-colors cursor-pointer min-h-[44px]"
-                  >
-                    Propose a Knowledge Session
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="lg:col-span-7 space-y-6">
-                  {knowledgeItems.map((item) => (
-                    <article
-                      key={item.id}
-                      className="bg-[#F5F3FA] border border-[#E6E1F0] rounded-xl p-6"
-                    >
-                      <div className="text-xs text-[#5C5470]">
-                        {item.category} · {item.format}
-                      </div>
-                      <h3 className="mt-2 text-lg font-bold text-[#30245D]">{item.title}</h3>
-                      <p className="mt-2 text-sm text-[#5C5470] leading-relaxed">{item.description}</p>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProgram(item)}
-                        className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 cursor-pointer"
-                      >
-                        Read more
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-        </div>
-      </section>
-
-      {/* D. Education Volunteering */}
-      <section id="volunteering" className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
-            <Reveal>
-              <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">04</p>
-              <h2 className="text-3xl font-bold text-[#30245D]">Education Volunteering</h2>
-              <p className="mt-3 text-base text-[#5C5470] max-w-2xl leading-relaxed">
-                Volunteering is not restricted to classroom teaching. People can contribute time, skills, knowledge, writing, creativity, and coordination.
-              </p>
-
-              <div className="mt-10 overflow-x-auto bg-white border border-[#E6E1F0] rounded-xl">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[#E6E1F0] text-xs font-semibold text-[#5C5470]">
-                      <th className="py-3.5 px-6">Activity</th>
-                      <th className="py-3.5 px-6">How you contribute</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F5F3FA] text-sm">
-                    {VOLUNTEERING_TABLE_ROWS.map((row) => (
-                      <tr key={row.activity} className="hover:bg-[#F5F3FA]/60 transition-colors">
-                        <td className="py-3.5 px-6 font-semibold text-[#30245D] whitespace-nowrap">
-                          {row.activity}
-                        </td>
-                        <td className="py-3.5 px-6 text-[#5C5470]">{row.contribution}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {volunteeringItems.length > 0 ? (
-                <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {volunteeringItems.map((item) => (
-                    <article key={item.id} className="bg-white border border-[#E6E1F0] rounded-xl p-6">
-                      <p className="text-xs text-[#5C5470]">{item.scheduleLabel}</p>
-                      <h3 className="mt-1.5 text-lg font-bold text-[#30245D]">{item.title}</h3>
-                      <p className="mt-2 text-sm text-[#5C5470] leading-relaxed">{item.summary}</p>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProgram(item)}
-                        className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 cursor-pointer"
-                      >
-                        Express interest
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="mt-8">
-                <button
-                  type="button"
-                  onClick={() => navigate('/contact?type=Education+volunteering')}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] transition-colors cursor-pointer min-h-[44px]"
-                >
-                  Apply to Volunteer
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </Reveal>
-        </div>
-      </section>
-
-      {/* E. Learning Activities & Experiences */}
-      <section id="learning" className="bg-white">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-22">
-            <Reveal>
-              <p className="text-xs font-medium text-[#5C5470] tabular-nums mb-1">05</p>
-              <h2 className="text-3xl font-bold text-[#30245D]">
-                Learning Activities & Experiences
-              </h2>
-              <p className="mt-3 text-base text-[#5C5470] max-w-2xl leading-relaxed">
-                Practical problem-solving challenges, teamwork exercises, reading circles, quizzes, and real-life learning experiences that make education genuinely engaging.
-              </p>
-
-              <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {learningItems.map((item) => (
-                  <article key={item.id} className="border border-[#E6E1F0] rounded-xl p-6 flex flex-col">
-                    <p className="text-xs text-[#5C5470]">{item.category} · {item.format}</p>
-                    <h3 className="mt-2 text-lg font-bold text-[#30245D]">{item.title}</h3>
-                    <p className="mt-2 text-sm text-[#5C5470] leading-relaxed flex-1">
-                      {item.description}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProgram(item)}
-                      className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 cursor-pointer"
-                    >
-                      Join or enquire
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </article>
-                ))}
-                <article className="bg-[#F5F3FA] border border-[#E6E1F0] rounded-xl p-6 flex flex-col justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold text-[#30245D]">
-                      Stay connected between sessions
-                    </h3>
-                    <p className="mt-2 text-sm text-[#5C5470] leading-relaxed">
-                      Every activity connects directly to our communities so you can keep conversations going inside the right WhatsApp group.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/communities')}
-                    className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 cursor-pointer"
-                  >
-                    Explore Communities
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </article>
-              </div>
-            </Reveal>
+      {/* Lightweight next steps */}
+      <section className="bg-[#F5F3FA]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 lg:py-14 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-bold text-[#30245D]">
+              Want to contribute or stay connected?
+            </h2>
+            <p className="mt-2 text-sm sm:text-base text-[#5C5470] leading-relaxed">
+              Volunteer your time, share a skill in a short session, or join our communities to keep conversations going between activities.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('/contact?type=Education+volunteering')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              Apply to Volunteer
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/communities')}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold border border-[#30245D] text-[#30245D] rounded-lg hover:bg-[#30245D] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              Explore Communities
+            </button>
+          </div>
         </div>
       </section>
 
@@ -390,7 +259,7 @@ export function EducationPage({
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E6E1F0]">
               <div>
                 <p className="text-xs text-[#5C5470]">
-                  {selectedProgram.category} · {selectedProgram.format}
+                  {[selectedProgram.format, selectedProgram.scheduleLabel].filter(Boolean).join(' · ')}
                 </p>
                 <h2 id="prog-modal-title" className="mt-1 text-2xl font-bold text-[#30245D]">
                   {selectedProgram.title}
@@ -411,19 +280,27 @@ export function EducationPage({
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-t border-b border-[#E6E1F0] text-sm">
                 <div>
                   <dt className="text-xs text-[#5C5470]">Speaker / Organiser</dt>
-                  <dd className="font-medium text-[#30245D] mt-0.5">{selectedProgram.speakerOrOrganiser || 'To be announced'}</dd>
+                  <dd className="font-medium text-[#30245D] mt-0.5">
+                    {selectedProgram.speakerOrOrganiser || 'To be announced'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-[#5C5470]">Schedule</dt>
-                  <dd className="font-medium text-[#30245D] mt-0.5">{selectedProgram.scheduleLabel || 'To be announced'}</dd>
+                  <dd className="font-medium text-[#30245D] mt-0.5">
+                    {selectedProgram.scheduleLabel || 'To be announced'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-[#5C5470]">Venue / Format Details</dt>
-                  <dd className="font-medium text-[#30245D] mt-0.5">{selectedProgram.venueOrDetails || 'Shared upon confirmation'}</dd>
+                  <dd className="font-medium text-[#30245D] mt-0.5">
+                    {selectedProgram.venueOrDetails || 'Shared upon confirmation'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-[#5C5470]">Intended Audience</dt>
-                  <dd className="font-medium text-[#30245D] mt-0.5">{selectedProgram.audience || 'Open to learners'}</dd>
+                  <dd className="font-medium text-[#30245D] mt-0.5">
+                    {selectedProgram.audience || 'Open to learners'}
+                  </dd>
                 </div>
               </dl>
 
@@ -459,7 +336,7 @@ export function EducationPage({
         </div>
       ) : null}
 
-      {/* Knowledge Proposal Modal */}
+      {/* Proposal Modal */}
       {showProposalModal ? (
         <div
           className="fixed inset-0 z-50 bg-[#201B2B]/55 backdrop-blur-xs flex items-center justify-center p-4"
@@ -475,7 +352,7 @@ export function EducationPage({
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E6E1F0] mb-5">
               <div>
                 <h2 id="proposal-modal-title" className="text-2xl font-bold text-[#30245D]">
-                  Propose a Knowledge Session
+                  Propose a Session
                 </h2>
                 <p className="text-sm text-[#5C5470] mt-1">
                   Share what you would like to teach, demonstrate, or discuss with the SUNFLOWR community.

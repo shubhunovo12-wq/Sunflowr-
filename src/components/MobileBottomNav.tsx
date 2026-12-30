@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, Compass, Home, Users } from 'lucide-react';
+import { Bookmark, Calendar, Home, PenLine, Users } from 'lucide-react';
 import { useRouter } from '../lib/router';
 
 interface MobileBottomNavProps {
@@ -18,10 +18,10 @@ export function MobileBottomNav({ savedCount, onOpenSaved }: MobileBottomNavProp
       onClick: () => navigate('/communities'),
     },
     {
-      label: 'Match',
-      icon: Compass,
-      active: route.hashSection === 'fit-matcher',
-      onClick: () => navigate('/#fit-matcher'),
+      label: 'Articles',
+      icon: PenLine,
+      active: route.path.startsWith('/articles'),
+      onClick: () => navigate('/articles'),
     },
     {
       label: 'Events',

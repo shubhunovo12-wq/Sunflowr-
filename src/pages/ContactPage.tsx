@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, PenLine } from 'lucide-react';
 import { QuickActionForm, type QuickFormMode } from '../components/QuickActionForm';
+import { useRouter } from '../lib/router';
 import {
   isValidEmail,
   isValidSafeUrl,
@@ -15,7 +16,7 @@ interface ContactPageProps {
 const CONTACT_TABS: { mode: QuickFormMode; label: string; blurb: string }[] = [
   { mode: 'enquiry', label: 'General Enquiry', blurb: 'Ask a question or share an idea — takes under a minute.' },
   { mode: 'volunteer', label: 'Volunteer', blurb: 'Share your name, contact detail, and how you want to help.' },
-  { mode: 'partnership', label: 'Partnership', blurb: 'For NGOs, communities, college clubs, and institutions.' },
+  { mode: 'partnership', label: 'Partnership', blurb: 'For NGOs, corporate CSR teams, college clubs, and educational institutions.' },
 ];
 
 function mapParamToMode(param?: string): QuickFormMode {
@@ -29,6 +30,7 @@ function mapParamToMode(param?: string): QuickFormMode {
 }
 
 export function ContactPage({ settings, defaultTypeParam }: ContactPageProps) {
+  const { navigate } = useRouter();
   const [mode, setMode] = useState<QuickFormMode>(() => {
     const mapped = mapParamToMode(defaultTypeParam);
     return mapped === 'volunteer' || mapped === 'partnership' ? mapped : 'enquiry';
@@ -111,16 +113,19 @@ export function ContactPage({ settings, defaultTypeParam }: ContactPageProps) {
                       )}
                     </dd>
                   </div>
-                  <div className="pb-3 border-b border-[#E6E1F0]">
+                  <div className={settings.locationLabel && !/^Independent Community Platform(\s*·\s*India)?$/i.test(settings.locationLabel.trim()) ? 'pb-3 border-b border-[#E6E1F0]' : ''}>
                     <dt className="text-xs text-[#5C5470]">WhatsApp Contact</dt>
                     <dd className="mt-1 text-[#201B2B]/90">
                       {settings.whatsappContact || 'Shared directly after reviewing your request.'}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-[#5C5470]">Presence</dt>
-                    <dd className="mt-1 text-[#201B2B]/90">{settings.locationLabel}</dd>
-                  </div>
+                  {settings.locationLabel &&
+                  !/^Independent Community Platform(\s*·\s*India)?$/i.test(settings.locationLabel.trim()) ? (
+                    <div>
+                      <dt className="text-xs text-[#5C5470]">Presence</dt>
+                      <dd className="mt-1 text-[#201B2B]/90">{settings.locationLabel}</dd>
+                    </div>
+                  ) : null}
                 </dl>
 
                 {(settings.instagramUrl || settings.linkedinUrl || settings.youtubeUrl) ? (
@@ -142,6 +147,34 @@ export function ContactPage({ settings, defaultTypeParam }: ContactPageProps) {
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-3">
+                <h2 className="text-base font-bold text-[#30245D]">Quick Guide by Role</h2>
+                <ul className="space-y-2.5 text-xs text-[#5C5470] leading-relaxed">
+                  <li>
+                    <strong className="text-[#30245D]">NGOs:</strong> Use Partnership to share volunteer needs, co-host sessions, or feature your work.
+                  </li>
+                  <li>
+                    <strong className="text-[#30245D]">Volunteers:</strong> Use Volunteer to contribute time, mentoring, teaching, or writing skills.
+                  </li>
+                  <li>
+                    <strong className="text-[#30245D]">Corporate & CSR:</strong> Use Partnership for employee volunteering and campus mentoring programs.
+                  </li>
+                  <li>
+                    <strong className="text-[#30245D]">Educational Institutions:</strong> Use Partnership for workshops, student clubs, and guest talks.
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => navigate('/articles?submit=1')}
+                  className="mt-2 pt-3 border-t border-[#F5F3FA] w-full flex items-center justify-between text-xs font-bold text-[#30245D] hover:underline cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <PenLine className="w-3.5 h-3.5" />
+                    Want to publish a story? Send Your Article
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </aside>
           </div>

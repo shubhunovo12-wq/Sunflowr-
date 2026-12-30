@@ -17,18 +17,24 @@ import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_HOME_CONTENT,
   DEFAULT_SITE_SETTINGS,
+  STARTER_ARTICLES,
   STARTER_CIRCLE_PROPOSALS,
   STARTER_COMMUNITIES,
   STARTER_EVENTS,
   STARTER_MEDIA_ASSETS,
   STARTER_PROGRAMS,
-  STARTER_TABLE_NOTES,
   STARTER_WHATSAPP_GROUPS,
 } from '../data/starterContent';
 import {
+  estimateReadMinutes,
   isValidEmail,
   normalizeImageUrl,
+  slugify,
   type AdminUserRecord,
+  type Article,
+  type ArticleCategory,
+  type ArticleSubmission,
+  type ArticleSubmissionStatus,
   type CircleProposal,
   type CircleProposalStatus,
   type Community,
@@ -46,9 +52,6 @@ import {
   type SitePageContent,
   type SiteSettings,
   type SunflowrEvent,
-  type TableNote,
-  type TableNoteCategory,
-  type TableNoteStatus,
   type WhatsAppGroup,
   type WhatsAppGroupPrivate,
 } from '../types/sunflowr';
@@ -64,7 +67,7 @@ export interface PublicSiteBundle {
   programs: Program[];
   events: SunflowrEvent[];
   media: MediaAsset[];
-  tableNotes: TableNote[];
+  articles: Article[];
   circleProposals: CircleProposal[];
   partners: Partner[];
   usingStarterFallback: boolean;
@@ -81,7 +84,8 @@ export interface AdminSiteBundle {
   events: SunflowrEvent[];
   enquiries: Enquiry[];
   media: MediaAsset[];
-  tableNotes: TableNote[];
+  articles: Article[];
+  articleSubmissions: ArticleSubmission[];
   circleProposals: CircleProposal[];
   partners: Partner[];
   newsletterSubscribers: NewsletterSubscriber[];
@@ -105,7 +109,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       progSnap,
       evtSnap,
       mediaSnap,
-      notesSnap,
+      articlesSnap,
       circlesSnap,
       partnersSnap,
     ] = await Promise.all([
@@ -117,7 +121,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       getDocs(query(collection(db, 'programs'), where('status', '==', 'published'), limit(100))),
       getDocs(query(collection(db, 'events'), where('publishStatus', '==', 'published'), limit(60))),
       getDocs(query(collection(db, 'media'), limit(60))),
-      getDocs(query(collection(db, 'tableNotes'), where('status', '==', 'approved'), limit(80))).catch(() => null),
+      getDocs(query(collection(db, 'articles'), where('status', '==', 'published'), limit(80))).catch(() => null),
       getDocs(query(collection(db, 'circleProposals'), where('status', 'in', ['open', 'ready', 'live']), limit(60))).catch(() => null),
       getDocs(query(collection(db, 'partners'), where('status', '==', 'published'), limit(60))).catch(() => null),
     ]);
@@ -129,9 +133,9 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
     const programs = progSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Program, 'id'>) }));
     const events = evtSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SunflowrEvent, 'id'>) }));
     const media = mediaSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MediaAsset, 'id'>) }));
-    const tableNotes = notesSnap
-      ? notesSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<TableNote, 'id'>) }))
+    const articles = articlesSnap
+      ? articlesSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Article, 'id'>) }))
           .sort((a, b) => {
             if (a.featured !== b.featured) return a.featured ? -1 : 1;
             const at = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
@@ -172,7 +176,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       programs: dbHasContent ? programs : STARTER_PROGRAMS,
       events: dbHasContent ? events : STARTER_EVENTS,
       media: media.length > 0 ? media : STARTER_MEDIA_ASSETS,
-      tableNotes: tableNotes.length > 0 ? tableNotes : STARTER_TABLE_NOTES,
+      articles: articles.length > 0 ? articles : STARTER_ARTICLES,
       circleProposals: circleProposals.length > 0 ? circleProposals : STARTER_CIRCLE_PROPOSALS,
       partners,
       usingStarterFallback: !dbHasContent,
@@ -188,7 +192,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       programs: STARTER_PROGRAMS,
       events: STARTER_EVENTS,
       media: STARTER_MEDIA_ASSETS,
-      tableNotes: STARTER_TABLE_NOTES,
+      articles: STARTER_ARTICLES,
       circleProposals: STARTER_CIRCLE_PROPOSALS,
       partners: [],
       usingStarterFallback: true,
@@ -246,7 +250,8 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
       evtSnap,
       enqSnap,
       mediaSnap,
-      notesSnap,
+      articlesSnap,
+      articleSubsSnap,
       circlesSnap,
       partnersSnap,
       newsletterSnap,
@@ -262,7 +267,8 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
       getDocs(query(collection(db, 'events'), limit(100))),
       getDocs(query(collection(db, 'enquiries'), limit(200))),
       getDocs(query(collection(db, 'media'), limit(100))),
-      getDocs(query(collection(db, 'tableNotes'), limit(150))),
+      getDocs(query(collection(db, 'articles'), limit(150))).catch(() => null),
+      getDocs(query(collection(db, 'articleSubmissions'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'circleProposals'), limit(120))),
       getDocs(query(collection(db, 'partners'), limit(100))),
       getDocs(query(collection(db, 'newsletterSubscribers'), limit(300))).catch(() => null),
@@ -287,15 +293,31 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
         return bt - at;
       });
     const media = mediaSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MediaAsset, 'id'>) }));
-    const tableNotes = notesSnap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<TableNote, 'id'>) }))
-      .sort((a, b) => {
-        const order: Record<TableNoteStatus, number> = { pending: 0, approved: 1, hidden: 2 };
-        if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
-        const at = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
-        const bt = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
-        return bt - at;
-      });
+    const articles = articlesSnap
+      ? articlesSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Article, 'id'>) }))
+          .sort((a, b) => {
+            const at = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            const bt = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            return bt - at;
+          })
+      : [];
+    const articleSubmissions = articleSubsSnap
+      ? articleSubsSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<ArticleSubmission, 'id'>) }))
+          .sort((a, b) => {
+            const order: Record<ArticleSubmissionStatus, number> = {
+              pending: 0,
+              approved: 1,
+              declined: 2,
+              spam: 3,
+            };
+            if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+            const at = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            const bt = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            return bt - at;
+          })
+      : [];
     const circleProposals = circlesSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<CircleProposal, 'id'>) }))
       .sort((a, b) => {
@@ -343,7 +365,8 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
       events,
       enquiries,
       media,
-      tableNotes,
+      articles,
+      articleSubmissions,
       circleProposals,
       partners,
       newsletterSubscribers,
@@ -397,9 +420,9 @@ export async function seedStarterContentToFirestore(): Promise<void> {
       const { id, ...rest } = e;
       batch2.set(doc(db, 'events', id), { ...rest, createdAt: now, updatedAt: now });
     }
-    for (const n of STARTER_TABLE_NOTES) {
-      const { id, ...rest } = n;
-      batch2.set(doc(db, 'tableNotes', id), { ...rest, createdAt: now, updatedAt: now });
+    for (const a of STARTER_ARTICLES) {
+      const { id, ...rest } = a;
+      batch2.set(doc(db, 'articles', id), { ...rest, createdAt: now, updatedAt: now });
     }
     for (const p of STARTER_CIRCLE_PROPOSALS) {
       const { id, ...rest } = p;
@@ -823,101 +846,177 @@ export async function setGroupPublishStatus(id: string, publishStatus: PublishSt
   }
 }
 
-// --- Sunflowr Table (Moderated Community Wall) ---
+// --- Writers & Articles + No-Login Article Submissions ---
 
-export async function submitPublicTableNote(payload: {
+export async function submitPublicArticle(payload: {
+  title: string;
+  category: ArticleCategory;
+  summary: string;
+  content: string;
   authorName: string;
-  category: TableNoteCategory;
-  message: string;
-  communityId: string;
+  authorRole: string;
+  authorOrganization: string;
+  authorContact: string;
 }): Promise<string> {
-  const id = makeDocId('note');
-  const path = `tableNotes/${id}`;
+  const id = makeDocId('artsub');
+  const path = `articleSubmissions/${id}`;
   try {
-    await setDoc(doc(db, 'tableNotes', id), {
-      authorName: payload.authorName.trim().slice(0, 60),
+    await setDoc(doc(db, 'articleSubmissions', id), {
+      title: payload.title.trim().slice(0, 160),
       category: payload.category,
-      message: payload.message.trim().slice(0, 600),
-      communityId: (payload.communityId || '').trim().slice(0, 128),
+      summary: payload.summary.trim().slice(0, 400),
+      content: payload.content.trim().slice(0, 25000),
+      authorName: payload.authorName.trim().slice(0, 100),
+      authorRole: payload.authorRole.trim().slice(0, 100),
+      authorOrganization: payload.authorOrganization.trim().slice(0, 120),
+      authorContact: payload.authorContact.trim().slice(0, 200),
       status: 'pending',
+      internalNotes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function upsertArticle(
+  article: Omit<Article, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || makeDocId('art');
+  const path = `articles/${id}`;
+  const cleanSlug = (slugify(article.slug || article.title) || id).slice(0, 100);
+  const contentClean = article.content.trim().slice(0, 25000);
+  try {
+    const ref = doc(db, 'articles', id);
+    const fields = {
+      slug: cleanSlug,
+      title: article.title.trim().slice(0, 160),
+      summary: article.summary.trim().slice(0, 400),
+      content: contentClean,
+      category: article.category,
+      authorName: article.authorName.trim().slice(0, 100),
+      authorRole: article.authorRole.trim().slice(0, 100),
+      authorOrganization: article.authorOrganization.trim().slice(0, 120),
+      imageUrl: normalizeImageUrl(article.imageUrl || '').slice(0, 600),
+      readMinutes: estimateReadMinutes(contentClean),
+      featured: Boolean(article.featured),
+      status: article.status,
+      updatedAt: serverTimestamp(),
+    };
+    if (existingId) {
+      await updateDoc(ref, fields);
+    } else {
+      await setDoc(ref, { ...fields, createdAt: serverTimestamp() });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function setArticleStatus(id: string, status: PublishStatus): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'articles', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `articles/${id}`);
+  }
+}
+
+export async function removeArticle(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'articles', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `articles/${id}`);
+  }
+}
+
+export async function approveArticleSubmission(
+  submission: ArticleSubmission,
+  imageUrl = ''
+): Promise<string> {
+  // Strictly strip private authorContact before publishing to the public articles collection
+  const articleId = makeDocId('art');
+  const cleanSummary =
+    submission.summary.trim() ||
+    submission.content.trim().replace(/\s+/g, ' ').slice(0, 220);
+  const cleanSlug = (
+    slugify(submission.title) || articleId
+  ).slice(0, 90) + `-${articleId.slice(-4)}`;
+
+  try {
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    batch.set(doc(db, 'articles', articleId), {
+      slug: cleanSlug.slice(0, 100),
+      title: submission.title.trim().slice(0, 160),
+      summary: cleanSummary.slice(0, 400),
+      content: submission.content.trim().slice(0, 25000),
+      category: submission.category,
+      authorName: submission.authorName.trim().slice(0, 100),
+      authorRole: submission.authorRole.trim().slice(0, 100),
+      authorOrganization: submission.authorOrganization.trim().slice(0, 120),
+      imageUrl: normalizeImageUrl(imageUrl).slice(0, 600),
+      readMinutes: estimateReadMinutes(submission.content),
       featured: false,
-      inspiringCount: 0,
-      helpfulCount: 0,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      status: 'published',
+      createdAt: now,
+      updatedAt: now,
     });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
-}
-
-export async function createAdminTableNote(payload: {
-  authorName: string;
-  category: TableNoteCategory;
-  message: string;
-  communityId: string;
-  featured: boolean;
-}): Promise<string> {
-  const id = makeDocId('note');
-  const path = `tableNotes/${id}`;
-  try {
-    await setDoc(doc(db, 'tableNotes', id), {
-      authorName: payload.authorName.trim().slice(0, 60),
-      category: payload.category,
-      message: payload.message.trim().slice(0, 600),
-      communityId: (payload.communityId || '').trim().slice(0, 128),
+    batch.update(doc(db, 'articleSubmissions', submission.id), {
       status: 'approved',
-      featured: Boolean(payload.featured),
-      inspiringCount: 0,
-      helpfulCount: 0,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      updatedAt: now,
     });
-    return id;
+    await batch.commit();
+    return articleId;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error, OperationType.WRITE, `articles/${articleId}`);
   }
 }
 
-export async function reactToTableNote(
-  noteId: string,
-  reaction: 'inspiring' | 'helpful'
-): Promise<boolean> {
-  try {
-    const ref = doc(db, 'tableNotes', noteId);
-    const field = reaction === 'inspiring' ? 'inspiringCount' : 'helpfulCount';
-    await updateDoc(ref, {
-      [field]: increment(1),
-      updatedAt: serverTimestamp(),
-    });
-    return true;
-  } catch (error) {
-    console.warn('Could not persist reaction (preview item or offline):', error);
-    return false;
-  }
-}
-
-export async function updateTableNoteModeration(
-  noteId: string,
-  updates: { status?: TableNoteStatus; featured?: boolean }
+export async function updateArticleSubmissionStatus(
+  subId: string,
+  status: ArticleSubmissionStatus,
+  internalNotes?: string
 ): Promise<void> {
-  const path = `tableNotes/${noteId}`;
   try {
-    await updateDoc(doc(db, 'tableNotes', noteId), {
-      ...updates,
+    const updates: Record<string, unknown> = {
+      status,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (internalNotes !== undefined) {
+      updates.internalNotes = internalNotes.slice(0, 2000);
+    }
+    await updateDoc(doc(db, 'articleSubmissions', subId), updates);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreError(error, OperationType.UPDATE, `articleSubmissions/${subId}`);
   }
 }
 
-export async function removeTableNote(noteId: string): Promise<void> {
+export async function removeArticleSubmission(subId: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'tableNotes', noteId));
+    await deleteDoc(doc(db, 'articleSubmissions', subId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `tableNotes/${noteId}`);
+    handleFirestoreError(error, OperationType.DELETE, `articleSubmissions/${subId}`);
+  }
+}
+
+export async function seedStarterArticlesToFirestore(): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    for (const a of STARTER_ARTICLES) {
+      const { id, ...rest } = a;
+      batch.set(doc(db, 'articles', id), { ...rest, createdAt: now, updatedAt: now });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'seed-articles');
   }
 }
 
@@ -1034,10 +1133,6 @@ export async function seedCommunityPulseStarter(): Promise<void> {
   try {
     const batch = writeBatch(db);
     const now = serverTimestamp();
-    for (const n of STARTER_TABLE_NOTES) {
-      const { id, ...rest } = n;
-      batch.set(doc(db, 'tableNotes', id), { ...rest, createdAt: now, updatedAt: now });
-    }
     for (const p of STARTER_CIRCLE_PROPOSALS) {
       const { id, ...rest } = p;
       batch.set(doc(db, 'circleProposals', id), { ...rest, createdAt: now, updatedAt: now });

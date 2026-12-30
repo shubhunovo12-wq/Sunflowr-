@@ -316,49 +316,65 @@ export function formatFirestoreTime(val: unknown): string {
   return '—';
 }
 
-// --- Living Community Hub: Sunflowr Table & Circle Proposals ---
+// --- Writers & Articles + No-Login Article Submissions ---
 
-export type TableNoteCategory =
-  | 'book'
-  | 'question'
-  | 'win'
-  | 'goal'
-  | 'idea'
-  | 'skill';
+export type ArticleCategory =
+  | 'NGOs & Impact'
+  | 'Volunteering'
+  | 'Corporate & CSR'
+  | 'Educational Institutions'
+  | 'Student Voices'
+  | 'Learning Notes';
 
-export type TableNoteStatus = 'pending' | 'approved' | 'hidden';
+export const ARTICLE_CATEGORIES: ArticleCategory[] = [
+  'NGOs & Impact',
+  'Volunteering',
+  'Corporate & CSR',
+  'Educational Institutions',
+  'Student Voices',
+  'Learning Notes',
+];
 
-export interface TableNote {
+export interface Article {
   id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  content: string;
+  category: ArticleCategory;
   authorName: string;
-  category: TableNoteCategory;
-  message: string;
-  communityId: string;
-  status: TableNoteStatus;
+  authorRole: string;
+  authorOrganization: string;
+  imageUrl: string;
+  readMinutes: number;
   featured: boolean;
-  inspiringCount: number;
-  helpfulCount: number;
+  status: PublishStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
 
-export const TABLE_NOTE_CATEGORY_LABELS: Record<TableNoteCategory, string> = {
-  book: 'Book Loved',
-  question: 'Question',
-  win: 'Small Win',
-  goal: 'Monthly Goal',
-  idea: 'Thought / Idea',
-  skill: 'Skill to Share',
-};
+export type ArticleSubmissionStatus = 'pending' | 'approved' | 'declined' | 'spam';
 
-export const TABLE_NOTE_CATEGORIES: TableNoteCategory[] = [
-  'book',
-  'question',
-  'win',
-  'goal',
-  'idea',
-  'skill',
-];
+export interface ArticleSubmission {
+  id: string;
+  title: string;
+  category: ArticleCategory;
+  summary: string;
+  content: string;
+  authorName: string;
+  authorRole: string;
+  authorOrganization: string;
+  authorContact: string; // Strictly admin-only — never copied into public articles
+  status: ArticleSubmissionStatus;
+  internalNotes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export function estimateReadMinutes(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(60, Math.max(1, Math.round(words / 200)));
+}
 
 export type CircleProposalStatus = 'pending' | 'open' | 'ready' | 'live' | 'archived';
 
@@ -387,7 +403,7 @@ export const CIRCLE_STATUS_LABELS: Record<CircleProposalStatus, string> = {
   archived: 'Archived',
 };
 
-export type SavedItemKind = 'community' | 'event' | 'program' | 'note' | 'circle';
+export type SavedItemKind = 'community' | 'event' | 'program' | 'article' | 'circle';
 
 export interface SavedItem {
   key: string; // `${kind}:${id}`

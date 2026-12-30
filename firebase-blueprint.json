@@ -256,6 +256,48 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["mimeType", "data", "folder", "sizeBytes", "createdAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Published editorial article written by SUNFLOWR, NGOs, volunteers, corporate CSR teams, educators, or students. Contains no private contact information.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "content": { "type": "string", "minLength": 40, "maxLength": 25000 },
+        "category": { "type": "string", "enum": ["NGOs & Impact", "Volunteering", "Corporate & CSR", "Educational Institutions", "Student Voices", "Learning Notes"] },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "authorRole": { "type": "string", "maxLength": 100 },
+        "authorOrganization": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "readMinutes": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "summary", "content", "category", "authorName", "authorRole", "authorOrganization", "imageUrl", "readMinutes", "featured", "status", "createdAt", "updatedAt"]
+    },
+    "ArticleSubmission": {
+      "title": "ArticleSubmission",
+      "description": "Publicly submitted article awaiting admin review. Private author contact details stay isolated here and are never copied to public articles.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["NGOs & Impact", "Volunteering", "Corporate & CSR", "Educational Institutions", "Student Voices", "Learning Notes"] },
+        "summary": { "type": "string", "maxLength": 400 },
+        "content": { "type": "string", "minLength": 60, "maxLength": 25000 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "authorRole": { "type": "string", "maxLength": 100 },
+        "authorOrganization": { "type": "string", "maxLength": 120 },
+        "authorContact": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "approved", "declined", "spam"] },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "summary", "content", "authorName", "authorRole", "authorOrganization", "authorContact", "status", "internalNotes", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -310,6 +352,14 @@
     "/uploadedMedia/{mediaId}": {
       "schema": { "$ref": "#/entities/UploadedMedia" },
       "description": "Admin-uploaded compressed images referenced via media-doc:<id>."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Publicly readable published articles (zero private contact data)."
+    },
+    "/articleSubmissions/{subId}": {
+      "schema": { "$ref": "#/entities/ArticleSubmission" },
+      "description": "No-login article submissions (create-only for public, admin-only read/review/delete)."
     }
   }
 }

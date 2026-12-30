@@ -2,9 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { ImagePickerField } from '../../components/ImagePickerField';
 import {
+  ARTICLE_CATEGORIES,
+  estimateReadMinutes,
   isValidSafeUrl,
   isValidWhatsAppInviteUrl,
   slugify,
+  type Article,
+  type ArticleCategory,
   type Community,
   type EventFormat,
   type EventLifecycleStatus,
@@ -774,6 +778,234 @@ export function EventEditor({
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium border border-[#E6E1F0] rounded-lg cursor-pointer">Cancel</button>
           <button type="submit" disabled={saving} className="px-5 py-2 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] disabled:opacity-60 cursor-pointer">
             {saving ? 'Saving...' : 'Save Event'}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
+// --- Article Editor ---
+export function ArticleEditor({
+  initial,
+  mediaOptions,
+  onUploadedToLibrary,
+  onSave,
+  onClose,
+}: {
+  initial?: Article;
+  mediaOptions: MediaAsset[];
+  onUploadedToLibrary?: (asset: {
+    title: string;
+    url: string;
+    altText: string;
+    category: MediaAsset['category'];
+  }) => Promise<void> | void;
+  onSave: (data: Omit<Article, 'id' | 'createdAt' | 'updatedAt'>, existingId?: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(initial?.title || '');
+  const [slug, setSlug] = useState(initial?.slug || '');
+  const [category, setCategory] = useState<ArticleCategory>(initial?.category || 'NGOs & Impact');
+  const [summary, setSummary] = useState(initial?.summary || '');
+  const [content, setContent] = useState(initial?.content || '');
+  const [authorName, setAuthorName] = useState(initial?.authorName || 'SUNFLOWR Editorial Team');
+  const [authorRole, setAuthorRole] = useState(initial?.authorRole || '');
+  const [authorOrganization, setAuthorOrganization] = useState(initial?.authorOrganization || '');
+  const [imageUrl, setImageUrl] = useState(initial?.imageUrl || '');
+  const [status, setStatus] = useState<PublishStatus>(initial?.status || 'published');
+  const [featured, setFeatured] = useState<boolean>(initial?.featured ?? false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (title.trim().length < 3) return setError('Article title must be at least 3 characters.');
+    if (content.trim().length < 40) return setError('Article content must be at least 40 characters.');
+    if (authorName.trim().length < 2) return setError('Author name is required.');
+    if (!isValidSafeUrl(imageUrl)) return setError('Enter a valid image URL.');
+
+    setSaving(true);
+    try {
+      await onSave(
+        {
+          slug: slugify(slug || title),
+          title: title.trim(),
+          summary: summary.trim() || content.trim().replace(/\s+/g, ' ').slice(0, 220),
+          content: content.trim(),
+          category,
+          authorName: authorName.trim(),
+          authorRole: authorRole.trim(),
+          authorOrganization: authorOrganization.trim(),
+          imageUrl: imageUrl.trim(),
+          readMinutes: estimateReadMinutes(content),
+          featured,
+          status,
+        },
+        initial?.id
+      );
+      onClose();
+    } catch {
+      setError('Failed to save article. Please check your connection and try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ModalShell title={initial ? 'Edit Article' : 'New Article'} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Article title *</label>
+            <input
+              className={inputCls}
+              maxLength={160}
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (!initial) setSlug(slugify(e.target.value));
+              }}
+              required
+            />
+          </div>
+          <div>
+            <label className={labelCls}>URL slug</label>
+            <input
+              className={inputCls}
+              maxLength={100}
+              value={slug}
+              onChange={(e) => setSlug(slugify(e.target.value))}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Category *</label>
+            <select
+              className={inputCls}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ArticleCategory)}
+            >
+              {ARTICLE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelCls}>Author name *</label>
+            <input
+              className={inputCls}
+              maxLength={100}
+              value={authorName}
+              onChange={(e) => setAuthorName(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Author role (optional)</label>
+            <input
+              className={inputCls}
+              maxLength={100}
+              placeholder="Educator, Volunteer, CSR Lead..."
+              value={authorRole}
+              onChange={(e) => setAuthorRole(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Organisation / college / company (optional)</label>
+            <input
+              className={inputCls}
+              maxLength={120}
+              value={authorOrganization}
+              onChange={(e) => setAuthorOrganization(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className={labelCls}>Short summary</label>
+          <textarea
+            className={inputCls}
+            rows={2}
+            maxLength={400}
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-semibold text-[#5C5470]">Article content *</label>
+            <span className="text-[11px] text-[#5C5470] tabular-nums">
+              ~{estimateReadMinutes(content)} min read
+            </span>
+          </div>
+          <textarea
+            className={`${inputCls} leading-relaxed`}
+            rows={10}
+            maxLength={25000}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            required
+          />
+        </div>
+
+        <ImagePickerField
+          label="Cover image (optional)"
+          description="Displayed on the Articles grid, Home preview, and top of the article reader"
+          value={imageUrl}
+          onChange={setImageUrl}
+          mediaOptions={mediaOptions}
+          folder="media"
+          onUploadedToLibrary={onUploadedToLibrary}
+          optional
+        />
+
+        <div className="grid grid-cols-2 gap-4 items-center">
+          <div>
+            <label className={labelCls}>Publish status</label>
+            <select
+              className={inputCls}
+              value={status}
+              onChange={(e) => setStatus(e.target.value as PublishStatus)}
+            >
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <label className="inline-flex items-center gap-2 text-sm text-[#201B2B] mt-5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={featured}
+              onChange={(e) => setFeatured(e.target.checked)}
+              className="accent-[#30245D]"
+            />
+            Feature in Highlights & Top
+          </label>
+        </div>
+
+        {error ? <p className="text-sm text-red-700">{error}</p> : null}
+        <div className="flex justify-end gap-3 pt-4 border-t border-[#E6E1F0]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium border border-[#E6E1F0] rounded-lg cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? 'Saving...' : 'Save Article'}
           </button>
         </div>
       </form>

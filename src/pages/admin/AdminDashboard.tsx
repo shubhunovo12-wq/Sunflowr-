@@ -13,6 +13,7 @@ import {
   Loader2,
   LogOut,
   MessageSquare,
+  PenLine,
   Plus,
   Settings,
   ShieldCheck,
@@ -27,10 +28,12 @@ import { SafeImage } from '../../components/SafeImage';
 import {
   addAdminUser,
   addMediaAsset,
+  approveArticleSubmission,
   createAdminCircleProposal,
-  createAdminTableNote,
   loadAdminSiteData,
   removeAdminUser,
+  removeArticle,
+  removeArticleSubmission,
   removeCircleProposal,
   removeCommunity,
   removeEnquiry,
@@ -39,21 +42,23 @@ import {
   removeNewsletterSubscriber,
   removePartner,
   removeProgram,
-  removeTableNote,
   removeWhatsAppGroup,
   saveSitePage,
   saveSiteSettings,
   seedCommunityPulseStarter,
+  seedStarterArticlesToFirestore,
   seedStarterContentToFirestore,
+  setArticleStatus,
   setCommunityStatus,
   setEventPublishStatus,
   setGroupPublishStatus,
   setPartnerStatus,
   setProgramStatus,
+  updateArticleSubmissionStatus,
   updateCircleProposalModeration,
   updateEnquiryAdmin,
   updateNewsletterStatus,
-  updateTableNoteModeration,
+  upsertArticle,
   upsertCommunity,
   upsertEvent,
   upsertPartner,
@@ -75,8 +80,8 @@ import {
   normalizeImageUrl,
   PARTNER_CATEGORIES,
   PARTNER_CATEGORY_LABELS,
-  TABLE_NOTE_CATEGORIES,
-  TABLE_NOTE_CATEGORY_LABELS,
+  type Article,
+  type ArticleSubmission,
   type CircleProposalStatus,
   type Community,
   type Enquiry,
@@ -91,10 +96,10 @@ import {
   type SitePageContent,
   type SiteSettings,
   type SunflowrEvent,
-  type TableNoteCategory,
   type WhatsAppGroup,
 } from '../../types/sunflowr';
 import {
+  ArticleEditor,
   CommunityEditor,
   EventEditor,
   ProgramEditor,
@@ -104,6 +109,7 @@ import {
 type AdminTab =
   | 'overview'
   | 'pages'
+  | 'articles'
   | 'programs'
   | 'communities'
   | 'groups'
@@ -118,12 +124,13 @@ type AdminTab =
 const SIDEBAR_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'pages', label: 'Home, About & Images', icon: FileText },
+  { id: 'articles', label: 'Writers & Articles', icon: PenLine },
   { id: 'programs', label: 'Education & Volunteering', icon: BookOpen },
   { id: 'communities', label: 'Communities', icon: Users },
   { id: 'groups', label: 'WhatsApp Groups', icon: MessageSquare },
   { id: 'events', label: 'Events & Activities', icon: Calendar },
   { id: 'partners', label: 'Partners', icon: Handshake },
-  { id: 'pulse', label: 'Community Pulse', icon: Sparkles },
+  { id: 'pulse', label: 'Circle Proposals', icon: Sparkles },
   { id: 'enquiries', label: 'Enquiries', icon: Inbox },
   { id: 'media', label: 'Media', icon: ImageIcon },
   { id: 'security', label: 'Security & Admins', icon: ShieldCheck },
@@ -149,6 +156,8 @@ export function AdminDashboard({
   const [editingGroup, setEditingGroup] = useState<WhatsAppGroup | 'new' | null>(null);
   const [editingProg, setEditingProg] = useState<Program | 'new' | null>(null);
   const [editingEvt, setEditingEvt] = useState<SunflowrEvent | 'new' | null>(null);
+  const [editingArticle, setEditingArticle] = useState<Article | 'new' | null>(null);
+  const [reviewingSubmission, setReviewingSubmission] = useState<ArticleSubmission | null>(null);
   const [selectedEnquiry, setSelectedEnquiry] = useState<Enquiry | null>(null);
   const [enqStatusFilter, setEnqStatusFilter] = useState<string>('all');
   const [enqCategoryFilter, setEnqCategoryFilter] = useState<
@@ -169,13 +178,6 @@ export function AdminDashboard({
   const [newAdmin, setNewAdmin] = useState({ uid: '', email: '', displayName: '' });
   const [adminError, setAdminError] = useState('');
   const [savingAdmin, setSavingAdmin] = useState(false);
-  const [adminNote, setAdminNote] = useState({
-    authorName: 'SUNFLOWR Team',
-    category: 'question' as TableNoteCategory,
-    message: '',
-    communityId: '',
-    featured: true,
-  });
   const [adminCircle, setAdminCircle] = useState({
     title: '',
     category: 'Open Discussion',
@@ -435,9 +437,9 @@ export function AdminDashboard({
   const upcomingEventsCount = bundle?.events.filter((e) => e.publishStatus === 'published' && e.eventStatus !== 'completed' && e.eventStatus !== 'cancelled').length ?? 0;
   const publishedProgramsCount = bundle?.programs.filter((p) => p.status === 'published').length ?? 0;
   const newEnquiriesCount = bundle?.enquiries.filter((e) => e.status === 'new').length ?? 0;
-  const pendingNotesCount = bundle?.tableNotes.filter((n) => n.status === 'pending').length ?? 0;
+  const pendingArticleSubsCount = bundle?.articleSubmissions.filter((s) => s.status === 'pending').length ?? 0;
   const pendingCirclesCount = bundle?.circleProposals.filter((c) => c.status === 'pending').length ?? 0;
-  const pendingPulseCount = pendingNotesCount + pendingCirclesCount;
+  const pendingPulseCount = pendingCirclesCount;
   const pendingRequestsCount = bundle?.enquiries.filter((e) => (e.status === 'new' || e.status === 'reviewing') && (e.enquiryType === 'WhatsApp group access' || e.enquiryType === 'Education volunteering' || e.enquiryType === 'Event participation')).length ?? 0;
   const approvalGroupsCount = bundle?.groups.filter((g) => g.access === 'approval').length ?? 0;
   const openGroupsMissingLinkCount = bundle?.groups.filter((g) => g.access === 'open' && !g.openInviteUrl.trim()).length ?? 0;
@@ -553,6 +555,11 @@ export function AdminDashboard({
               >
                 <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                 <span>{item.label}</span>
+                {item.id === 'articles' && pendingArticleSubsCount > 0 ? (
+                  <span className="ml-auto text-xs font-semibold tabular-nums text-[#F4C542]">
+                    {pendingArticleSubsCount}
+                  </span>
+                ) : null}
                 {item.id === 'enquiries' && newEnquiriesCount > 0 ? (
                   <span className="ml-auto text-xs font-semibold tabular-nums text-[#F4C542]">
                     {newEnquiriesCount}
@@ -911,6 +918,222 @@ export function AdminDashboard({
                 >
                   Save About Us
                 </button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* WRITERS & ARTICLES + SUBMITTED ARTICLES QUEUE */}
+          {!loading && bundle && tab === 'articles' ? (
+            <div className="space-y-8">
+              {/* Submitted Articles Queue */}
+              <div className="bg-white border border-[#E6E1F0] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E6E1F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-[#30245D]">Submitted Articles Queue</h2>
+                    <p className="text-xs text-[#5C5470] mt-0.5 tabular-nums">
+                      {pendingArticleSubsCount} awaiting review · Private author contacts are shown only here and stripped automatically when published.
+                    </p>
+                  </div>
+                </div>
+
+                {bundle.articleSubmissions.length === 0 ? (
+                  <p className="p-6 text-sm text-[#5C5470]">
+                    No reader-submitted articles yet. Submissions from the public “Send Your Article” form appear here for your review.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#F5F3FA]">
+                    {bundle.articleSubmissions.map((sub) => (
+                      <div key={sub.id} className="p-5 flex flex-col md:flex-row md:items-start justify-between gap-4">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-xs font-semibold text-[#5C5470]">
+                            {sub.category} · {sub.authorName}
+                            {sub.authorOrganization ? ` (${sub.authorOrganization})` : ''} ·{' '}
+                            <span
+                              className={
+                                sub.status === 'pending'
+                                  ? 'text-amber-700 font-bold'
+                                  : sub.status === 'approved'
+                                    ? 'text-emerald-700 font-bold'
+                                    : 'text-[#5C5470]'
+                              }
+                            >
+                              {sub.status}
+                            </span>
+                          </p>
+                          <p className="text-sm font-bold text-[#30245D]">{sub.title}</p>
+                          <p className="text-xs text-[#5C5470] line-clamp-2">
+                            {sub.summary || sub.content}
+                          </p>
+                          <p className="text-[11px] text-[#5C5470]">
+                            Private contact (admin-only): <span className="font-medium text-[#201B2B]">{sub.authorContact}</span> · {formatFirestoreTime(sub.createdAt)}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setReviewingSubmission(sub)}
+                            className="px-3 py-1.5 text-xs font-semibold border border-[#E6E1F0] text-[#30245D] rounded-lg hover:bg-[#F5F3FA] cursor-pointer"
+                          >
+                            Read Full Draft
+                          </button>
+                          {sub.status !== 'approved' ? (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await approveArticleSubmission(sub);
+                                  await refresh();
+                                  flash('Article approved and published live (private contact stripped).');
+                                } catch (err) {
+                                  console.error(err);
+                                  flash('Could not publish article submission.');
+                                }
+                              }}
+                              className="px-3 py-1.5 text-xs font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] cursor-pointer"
+                            >
+                              Approve & Publish
+                            </button>
+                          ) : null}
+                          {sub.status === 'pending' ? (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await updateArticleSubmissionStatus(sub.id, 'declined');
+                                await refresh();
+                                flash('Submission declined.');
+                              }}
+                              className="px-3 py-1.5 text-xs font-semibold border border-[#E6E1F0] text-[#5C5470] rounded-lg cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                          ) : null}
+                          {sub.status !== 'spam' && sub.status !== 'approved' ? (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await updateArticleSubmissionStatus(sub.id, 'spam');
+                                await refresh();
+                                flash('Marked as spam.');
+                              }}
+                              className="px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50 rounded-lg cursor-pointer"
+                            >
+                              Spam
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await removeArticleSubmission(sub.id);
+                              if (reviewingSubmission?.id === sub.id) setReviewingSubmission(null);
+                              await refresh();
+                              flash('Submission deleted.');
+                            }}
+                            className="px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Published & Draft Articles Table */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap justify-between items-center gap-3">
+                  <p className="text-sm text-[#5C5470] tabular-nums">{bundle.articles.length} articles in database</p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {bundle.articles.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await seedStarterArticlesToFirestore();
+                          await refresh();
+                          flash('Starter editorial guide articles saved.');
+                        }}
+                        className="px-4 py-2 text-xs font-semibold border border-[#30245D] text-[#30245D] rounded-lg hover:bg-[#30245D] hover:text-white cursor-pointer"
+                      >
+                        Load Starter Articles
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setEditingArticle('new')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" /> Add Article
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#E6E1F0] rounded-xl overflow-x-auto">
+                  {bundle.articles.length === 0 ? (
+                    <p className="p-8 text-sm text-[#5C5470]">
+                      No articles stored in Firestore yet. Click “Add Article” or “Load Starter Articles” to start publishing.
+                    </p>
+                  ) : (
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#E6E1F0] text-xs text-[#5C5470]">
+                          <th className="py-3 px-5">Title</th>
+                          <th className="py-3 px-4">Category</th>
+                          <th className="py-3 px-4">Author</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F5F3FA]">
+                        {bundle.articles.map((art) => (
+                          <tr key={art.id} className="hover:bg-[#F5F3FA]/60">
+                            <td className="py-3 px-5 font-semibold text-[#30245D]">
+                              {art.title}{art.featured ? ' · Featured' : ''}
+                            </td>
+                            <td className="py-3 px-4 text-[#5C5470]">{art.category}</td>
+                            <td className="py-3 px-4 text-[#5C5470]">{art.authorName}</td>
+                            <td className="py-3 px-4">
+                              <select
+                                aria-label={`Publish status for ${art.title}`}
+                                value={art.status}
+                                onChange={async (ev) => {
+                                  await setArticleStatus(art.id, ev.target.value as PublishStatus);
+                                  await refresh();
+                                  flash('Article visibility updated.');
+                                }}
+                                className="px-2.5 py-1 text-xs font-medium border border-[#E6E1F0] rounded-md bg-white text-[#30245D] cursor-pointer"
+                              >
+                                <option value="published">Published</option>
+                                <option value="draft">Draft</option>
+                                <option value="archived">Archived</option>
+                              </select>
+                            </td>
+                            <td className="py-3 px-5 text-right whitespace-nowrap space-x-3">
+                              <button
+                                type="button"
+                                onClick={() => setEditingArticle(art)}
+                                className="text-xs font-semibold text-[#30245D] hover:underline cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await removeArticle(art.id);
+                                  await refresh();
+                                  flash('Article deleted.');
+                                }}
+                                className="text-xs font-medium text-red-700 hover:underline cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               </div>
             </div>
           ) : null}
@@ -1522,15 +1745,15 @@ export function AdminDashboard({
             </div>
           ) : null}
 
-          {/* COMMUNITY PULSE MODERATION (SUNFLOWR TABLE & CIRCLE PROPOSALS) */}
+          {/* RAISE YOUR HAND CIRCLE PROPOSALS MODERATION */}
           {!loading && bundle && tab === 'pulse' ? (
             <div className="space-y-8">
-              {bundle.tableNotes.length === 0 && bundle.circleProposals.length === 0 ? (
+              {bundle.circleProposals.length === 0 ? (
                 <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-base font-bold text-[#30245D]">Seed starter Community Pulse items</h2>
+                    <h2 className="text-base font-bold text-[#30245D]">Seed starter Circle Proposals</h2>
                     <p className="text-xs text-[#5C5470] mt-1">
-                      Save the starter Sunflowr Table notes and Raise Your Hand circles into Firestore so visitors can react, raise hands, and you can moderate them.
+                      Save the starter Raise Your Hand circles into Firestore so visitors can raise hands and you can moderate them.
                     </p>
                   </div>
                   <button
@@ -1538,161 +1761,14 @@ export function AdminDashboard({
                     onClick={async () => {
                       await seedCommunityPulseStarter();
                       await refresh();
-                      flash('Starter Table notes and circle proposals saved.');
+                      flash('Starter circle proposals saved.');
                     }}
                     className="px-4 py-2 text-xs font-bold bg-[#F4C542] text-[#201B2B] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Load Starter Pulse
+                    Load Starter Circles
                   </button>
                 </div>
               ) : null}
-
-              {/* Sunflowr Table Moderation */}
-              <div className="bg-white border border-[#E6E1F0] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E6E1F0] flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-bold text-[#30245D]">The Sunflowr Table (Community Wall)</h2>
-                    <p className="text-xs text-[#5C5470] mt-0.5 tabular-nums">
-                      {pendingNotesCount} awaiting review · {bundle.tableNotes.filter((n) => n.status === 'approved').length} live
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-5 bg-[#F5F3FA]/40 border-b border-[#E6E1F0] space-y-3">
-                  <p className="text-xs font-bold text-[#30245D]">Pin a New Approved Note Directly</p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <input
-                      className="px-3 py-2 text-sm bg-white border border-[#E6E1F0] rounded-lg"
-                      placeholder="Author label"
-                      value={adminNote.authorName}
-                      onChange={(e) => setAdminNote({ ...adminNote, authorName: e.target.value })}
-                    />
-                    <select
-                      className="px-3 py-2 text-sm bg-white border border-[#E6E1F0] rounded-lg"
-                      value={adminNote.category}
-                      onChange={(e) => setAdminNote({ ...adminNote, category: e.target.value as TableNoteCategory })}
-                    >
-                      {TABLE_NOTE_CATEGORIES.map((c) => (
-                        <option key={c} value={c}>{TABLE_NOTE_CATEGORY_LABELS[c]}</option>
-                      ))}
-                    </select>
-                    <select
-                      className="px-3 py-2 text-sm bg-white border border-[#E6E1F0] rounded-lg"
-                      value={adminNote.communityId}
-                      onChange={(e) => setAdminNote({ ...adminNote, communityId: e.target.value })}
-                    >
-                      <option value="">All of SUNFLOWR</option>
-                      {bundle.communities.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <textarea
-                    rows={2}
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#E6E1F0] rounded-lg"
-                    placeholder="Write a weekly prompt, reflection, or announcement for the wall..."
-                    value={adminNote.message}
-                    onChange={(e) => setAdminNote({ ...adminNote, message: e.target.value })}
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[#201B2B] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={adminNote.featured}
-                        onChange={(e) => setAdminNote({ ...adminNote, featured: e.target.checked })}
-                        className="accent-[#30245D]"
-                      />
-                      Pin to top & highlight
-                    </label>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (adminNote.message.trim().length < 6) return flash('Note message must be at least 6 characters.');
-                        await createAdminTableNote(adminNote);
-                        setAdminNote({ ...adminNote, message: '' });
-                        await refresh();
-                        flash('Note published to The Sunflowr Table.');
-                      }}
-                      className="px-4 py-2 text-xs font-bold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] cursor-pointer"
-                    >
-                      Publish Note
-                    </button>
-                  </div>
-                </div>
-
-                {bundle.tableNotes.length === 0 ? (
-                  <p className="p-6 text-sm text-[#5C5470]">No Table notes in the database yet.</p>
-                ) : (
-                  <div className="divide-y divide-[#F5F3FA]">
-                    {bundle.tableNotes.map((note) => (
-                      <div key={note.id} className="p-5 flex flex-col md:flex-row md:items-start justify-between gap-4">
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="text-xs font-semibold text-[#5C5470]">
-                            {TABLE_NOTE_CATEGORY_LABELS[note.category]} · {note.authorName} ·{' '}
-                            <span className={note.status === 'pending' ? 'text-amber-700 font-bold' : note.status === 'approved' ? 'text-emerald-700 font-bold' : 'text-[#5C5470]'}>
-                              {note.status}
-                            </span>
-                            {note.featured ? ' · Pinned' : ''}
-                          </p>
-                          <p className="text-sm text-[#201B2B] leading-relaxed">{note.message}</p>
-                          <p className="text-[11px] text-[#5C5470] tabular-nums">
-                            {note.inspiringCount || 0} Inspiring · {note.helpfulCount || 0} Helpful
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {note.status !== 'approved' ? (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await updateTableNoteModeration(note.id, { status: 'approved' });
-                                await refresh();
-                                flash('Note approved and live.');
-                              }}
-                              className="px-3 py-1.5 text-xs font-bold bg-[#F4C542] text-[#201B2B] rounded-lg cursor-pointer"
-                            >
-                              Approve
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await updateTableNoteModeration(note.id, { status: 'hidden' });
-                                await refresh();
-                                flash('Note hidden from public.');
-                              }}
-                              className="px-3 py-1.5 text-xs font-semibold border border-[#E6E1F0] text-[#30245D] rounded-lg cursor-pointer"
-                            >
-                              Hide
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await updateTableNoteModeration(note.id, { featured: !note.featured });
-                              await refresh();
-                              flash(note.featured ? 'Note unpinned.' : 'Note pinned to top.');
-                            }}
-                            className="px-3 py-1.5 text-xs font-semibold border border-[#E6E1F0] text-[#30245D] rounded-lg cursor-pointer"
-                          >
-                            {note.featured ? 'Unpin' : 'Pin'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await removeTableNote(note.id);
-                              await refresh();
-                              flash('Note deleted.');
-                            }}
-                            className="px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               {/* Raise Your Hand Circle Proposals Moderation */}
               <div className="bg-white border border-[#E6E1F0] rounded-xl overflow-hidden">
@@ -2326,6 +2402,74 @@ export function AdminDashboard({
           onSave={async (data, id) => { await upsertEvent(data, id); await refresh(); flash('Event saved.'); }}
           onClose={() => setEditingEvt(null)}
         />
+      ) : null}
+
+      {editingArticle && bundle ? (
+        <ArticleEditor
+          initial={editingArticle === 'new' ? undefined : editingArticle}
+          mediaOptions={bundle.media}
+          onUploadedToLibrary={handleRegisterUploadedAsset}
+          onSave={async (data, id) => { await upsertArticle(data, id); await refresh(); flash('Article saved.'); }}
+          onClose={() => setEditingArticle(null)}
+        />
+      ) : null}
+
+      {reviewingSubmission ? (
+        <div
+          className="fixed inset-0 z-50 bg-[#201B2B]/55 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReviewingSubmission(null)}
+        >
+          <div
+            className="bg-white border border-[#E6E1F0] rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <p className="text-xs font-semibold text-[#5C5470]">
+                {reviewingSubmission.category} · {reviewingSubmission.status} · {formatFirestoreTime(reviewingSubmission.createdAt)}
+              </p>
+              <h2 className="text-xl font-bold text-[#30245D] mt-1">{reviewingSubmission.title}</h2>
+              <p className="text-sm text-[#5C5470] mt-1">
+                {reviewingSubmission.authorName}
+                {reviewingSubmission.authorRole ? ` · ${reviewingSubmission.authorRole}` : ''}
+                {reviewingSubmission.authorOrganization ? ` · ${reviewingSubmission.authorOrganization}` : ''}
+              </p>
+              <p className="text-xs text-[#30245D] mt-2 bg-[#F5F3FA] px-3 py-2 rounded-lg">
+                Private contact (never shown publicly): <strong>{reviewingSubmission.authorContact}</strong>
+              </p>
+            </div>
+            {reviewingSubmission.summary ? (
+              <p className="text-sm font-medium text-[#5C5470] italic">{reviewingSubmission.summary}</p>
+            ) : null}
+            <div className="bg-[#F5F3FA]/60 border border-[#E6E1F0] rounded-lg p-4 text-sm text-[#201B2B] leading-relaxed whitespace-pre-line">
+              {reviewingSubmission.content}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2.5 pt-3 border-t border-[#E6E1F0]">
+              <button
+                type="button"
+                onClick={() => setReviewingSubmission(null)}
+                className="px-4 py-2 text-sm font-medium border border-[#E6E1F0] rounded-lg cursor-pointer"
+              >
+                Close
+              </button>
+              {reviewingSubmission.status !== 'approved' ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await approveArticleSubmission(reviewingSubmission);
+                    setReviewingSubmission(null);
+                    await refresh();
+                    flash('Article approved and published live.');
+                  }}
+                  className="px-5 py-2 text-sm font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] cursor-pointer"
+                >
+                  Approve & Publish
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {selectedEnquiry ? (

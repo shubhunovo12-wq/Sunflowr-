@@ -17,10 +17,10 @@ const CORE_VALUES = [
 ];
 
 const PARTICIPATION_WAYS = [
-  { title: 'Attend sessions', desc: 'Join structured learning conversations covering real-life skills, careers, and digital literacy.', path: '/education#sessions' },
-  { title: 'Join discussions', desc: 'Bring your perspective to open round-tables on education, work, and society.', path: '/education#discussions' },
-  { title: 'Share knowledge', desc: 'Propose a guest talk, skill demonstration, or short peer-learning session.', path: '/education#knowledge' },
-  { title: 'Volunteer', desc: 'Support students through teaching, mentoring, reading, content creation, or event coordination.', path: '/education#volunteering' },
+  { title: 'Attend sessions', desc: 'Join structured learning conversations covering real-life skills, careers, and digital literacy.', path: '/education' },
+  { title: 'Join discussions', desc: 'Bring your perspective to open round-tables on education, work, and society.', path: '/education' },
+  { title: 'Share knowledge', desc: 'Propose a guest talk, skill demonstration, or short peer-learning session.', path: '/education' },
+  { title: 'Volunteer', desc: 'Support students through teaching, mentoring, reading, content creation, or event coordination.', path: '/education' },
   { title: 'Join communities', desc: 'Stay connected through focused WhatsApp groups inside Education, Chess, Reading, and Youth communities.', path: '/communities' },
   { title: 'Participate in events', desc: 'Take part in online conversations, local meetups, and community learning days.', path: '/events' },
 ];

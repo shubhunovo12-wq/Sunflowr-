@@ -371,52 +371,74 @@ service cloud.firestore {
       allow delete: if isValidId(mediaId) && isAdmin();
     }
 
-    // --- Living Community Hub: Moderated Sunflowr Table Notes ---
-    function isValidTableNote(data) {
-      return data.keys().hasAll(['authorName', 'category', 'message', 'communityId', 'status', 'featured', 'inspiringCount', 'helpfulCount', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['authorName', 'category', 'message', 'communityId', 'status', 'featured', 'inspiringCount', 'helpfulCount', 'createdAt', 'updatedAt'])
-        && isStr(data.authorName, 2, 60)
-        && data.category in ['book', 'question', 'win', 'goal', 'idea', 'skill']
-        && isStr(data.message, 6, 600)
-        && isStr(data.communityId, 0, 128)
-        && (data.communityId == '' || isValidId(data.communityId))
-        && data.status in ['pending', 'approved', 'hidden']
+    // --- Writers & Articles (public read when published, zero private contact data) ---
+    function isValidArticleCategory(cat) {
+      return cat in ['NGOs & Impact', 'Volunteering', 'Corporate & CSR', 'Educational Institutions', 'Student Voices', 'Learning Notes'];
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['slug', 'title', 'summary', 'content', 'category', 'authorName', 'authorRole', 'authorOrganization', 'imageUrl', 'readMinutes', 'featured', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'title', 'summary', 'content', 'category', 'authorName', 'authorRole', 'authorOrganization', 'imageUrl', 'readMinutes', 'featured', 'status', 'createdAt', 'updatedAt'])
+        && isStr(data.slug, 2, 100) && data.slug.matches('^[a-z0-9\\-]+$')
+        && isStr(data.title, 3, 160)
+        && isStr(data.summary, 0, 400)
+        && isStr(data.content, 40, 25000)
+        && isValidArticleCategory(data.category)
+        && isStr(data.authorName, 2, 100)
+        && isStr(data.authorRole, 0, 100)
+        && isStr(data.authorOrganization, 0, 120)
+        && isSafeUrl(data.imageUrl, 600)
+        && data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 60
         && data.featured is bool
-        && data.inspiringCount is int && data.inspiringCount >= 0 && data.inspiringCount <= 50000
-        && data.helpfulCount is int && data.helpfulCount >= 0 && data.helpfulCount <= 50000
+        && data.status in ['draft', 'published', 'archived']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    match /tableNotes/{noteId} {
-      allow get: if isValidId(noteId) && (existing().status == 'approved' || isAdmin());
-      allow list: if resource.data.status == 'approved' || isAdmin();
-      allow create: if isValidId(noteId) && isValidTableNote(incoming())
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(articleId) && isValidArticle(incoming()) && isAdmin()
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() || (
-            incoming().status == 'pending'
-            && incoming().featured == false
-            && incoming().inspiringCount == 0
-            && incoming().helpfulCount == 0
-          )
-        );
-      allow update: if isValidId(noteId) && isValidTableNote(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(articleId) && isValidArticle(incoming()) && isAdmin()
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'category', 'message', 'communityId', 'status', 'featured', 'updatedAt']))
-          || (
-            existing().status == 'approved'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['inspiringCount', 'helpfulCount', 'updatedAt'])
-            && (
-              (incoming().inspiringCount == existing().inspiringCount + 1 && incoming().helpfulCount == existing().helpfulCount)
-              || (incoming().helpfulCount == existing().helpfulCount + 1 && incoming().inspiringCount == existing().inspiringCount)
-            )
-          )
-        );
-      allow delete: if isValidId(noteId) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'summary', 'content', 'category', 'authorName', 'authorRole', 'authorOrganization', 'imageUrl', 'readMinutes', 'featured', 'status', 'updatedAt']);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // --- No-Login Article Submissions (write-only for public, admin-only read/review/delete) ---
+    function isValidArticleSubmission(data) {
+      return data.keys().hasAll(['title', 'category', 'summary', 'content', 'authorName', 'authorRole', 'authorOrganization', 'authorContact', 'status', 'internalNotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'summary', 'content', 'authorName', 'authorRole', 'authorOrganization', 'authorContact', 'status', 'internalNotes', 'createdAt', 'updatedAt'])
+        && isStr(data.title, 4, 160)
+        && isValidArticleCategory(data.category)
+        && isStr(data.summary, 0, 400)
+        && isStr(data.content, 60, 25000)
+        && isStr(data.authorName, 2, 100)
+        && isStr(data.authorRole, 0, 100)
+        && isStr(data.authorOrganization, 0, 120)
+        && isStr(data.authorContact, 5, 200)
+        && data.status in ['pending', 'approved', 'declined', 'spam']
+        && isStr(data.internalNotes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /articleSubmissions/{subId} {
+      allow get: if isValidId(subId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subId) && isValidArticleSubmission(incoming())
+        && incoming().status == 'pending'
+        && incoming().internalNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(subId) && isValidArticleSubmission(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt']);
+      allow delete: if isValidId(subId) && isAdmin();
     }
 
     // --- Living Community Hub: Raise Your Hand Circle Proposals ---

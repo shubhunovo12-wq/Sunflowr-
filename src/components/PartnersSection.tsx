@@ -98,7 +98,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
         </div>
 
         {partners.length === 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
             {PARTNER_CATEGORIES.map((cat) => {
               const meta = CATEGORY_META[cat];
               const Icon = meta.icon;
@@ -107,7 +107,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
                   key={cat}
                   type="button"
                   onClick={() => setModalOpen(true)}
-                  className="text-left p-5 rounded-xl bg-[#F5F3FA]/70 border border-dashed border-[#D3CBE5] hover:border-[#30245D]/50 hover:bg-[#F5F3FA] transition-colors cursor-pointer group"
+                  className="shrink-0 w-[74vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start text-left p-5 rounded-xl bg-[#F5F3FA]/70 border border-dashed border-[#D3CBE5] hover:border-[#30245D]/50 hover:bg-[#F5F3FA] transition-colors cursor-pointer group"
                 >
                   <span className="w-9 h-9 rounded-lg bg-white border border-[#E6E1F0] text-[#30245D] flex items-center justify-center mb-3 group-hover:bg-[#F4C542] group-hover:border-[#F4C542] transition-colors">
                     <Icon className="w-4 h-4" />
@@ -153,7 +153,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
               {visiblePartners.map((partner) => {
                 const Icon = CATEGORY_META[partner.category].icon;
                 const safeWebsite =
@@ -168,7 +168,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
                 return (
                   <div
                     key={partner.id}
-                    className="p-5 rounded-xl bg-[#F5F3FA]/55 border border-[#E6E1F0] flex flex-col justify-between gap-4 hover:border-[#30245D]/35 transition-colors"
+                    className="shrink-0 w-[74vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start p-5 rounded-xl bg-[#F5F3FA]/55 border border-[#E6E1F0] flex flex-col justify-between gap-4 hover:border-[#30245D]/35 transition-colors"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">

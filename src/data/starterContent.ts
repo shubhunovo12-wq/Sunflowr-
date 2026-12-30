@@ -24,7 +24,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'An independent education and social-impact platform bringing people together through learning, volunteering, meaningful discussions, and welcoming communities.',
   contactEmail: '',
   whatsappContact: '',
-  locationLabel: 'Independent Community Platform · India',
+  locationLabel: '',
   instagramUrl: '',
   linkedinUrl: '',
   youtubeUrl: '',
@@ -814,54 +814,89 @@ export const STARTER_MEDIA_ASSETS: MediaAsset[] = [
   },
 ];
 
-export const STARTER_TABLE_NOTES: import('../types/sunflowr').TableNote[] = [
+export const STARTER_ARTICLES: import('../types/sunflowr').Article[] = [
   {
-    id: 'note-atomic-reflection',
-    authorName: 'SUNFLOWR Reading Circle',
-    category: 'book',
-    message:
-      'What is one book that genuinely changed how you study, think, or talk with people? Pin your pick here — we will pull the top mentions into our next reading meetup.',
-    communityId: 'reading-knowledge',
-    status: 'approved',
+    id: 'art-ngos-volunteer-readiness',
+    slug: 'building-meaningful-ngo-volunteer-collaborations',
+    title: 'How NGOs and Volunteers Can Build Meaningful, Low-Friction Partnerships',
+    summary:
+      'A practical guide to scoping clear micro-projects, onboarding first-time volunteers warmly, and turning short workshops into lasting community trust.',
+    content: `Strong social-impact work rarely starts with complicated paperwork. It starts with a clear need, a welcoming point of contact, and expectations that respect both the community and the volunteer.
+
+Whether you lead a grassroots NGO, coordinate after-school learning circles, or are stepping up to volunteer for the first time, keeping the first step simple helps more people participate consistently.
+
+1. Define small, concrete roles
+Instead of asking people to "volunteer whenever possible," share specific needs — a 45-minute career conversation, two hours helping with reading fluency, or editing simple digital study notes. Clear boundaries make it easier for students and working professionals to say yes and follow through.
+
+2. Share context before day one
+A short briefing about the learners' age group, language comfort, and local realities helps volunteers show up prepared and respectful. Listening carefully during the first session builds more trust than bringing a rigid script.
+
+3. Document what worked
+After each gathering or drive, capture two or three honest takeaways and share them as a short reflection or article. When NGOs and volunteers publish what they actually learned, the next team starts stronger.
+
+At SUNFLOWR, you can collaborate directly without mandatory accounts — reach out via the Partnership or Volunteer forms, or send an article sharing your field experience.`,
+    category: 'NGOs & Impact',
+    authorName: 'SUNFLOWR Editorial Team',
+    authorRole: 'Editorial Guide',
+    authorOrganization: 'SUNFLOWR',
+    imageUrl: MEDIA_ASSETS.education,
+    readMinutes: 3,
     featured: true,
-    inspiringCount: 0,
-    helpfulCount: 0,
+    status: 'published',
   },
   {
-    id: 'note-school-question',
-    authorName: 'SUNFLOWR Coordinating Team',
-    category: 'question',
-    message:
-      'Question of the week: What is one practical life skill school never taught you that you wish you learned at 17?',
-    communityId: 'youth-development',
-    status: 'approved',
+    id: 'art-corporate-csr-campus-impact',
+    slug: 'purposeful-corporate-csr-and-institution-partnerships',
+    title: 'Connecting Corporate CSR Teams and Educational Institutions Through Shared Learning',
+    summary:
+      'Practical formats for employee volunteering, career mentoring circles, and campus collaborations that focus on real student growth rather than one-day photo ops.',
+    content: `When corporate teams and educational institutions collaborate with genuine curiosity, students gain honest exposure to the working world while professionals reconnect with why their skills matter.
+
+The most memorable initiatives are rarely massive auditorium lectures. They are small, structured spaces where learners feel safe asking practical questions.
+
+High-trust formats that work well:
+- Career Conversation Tables: Small groups of 8–12 students talking directly with practitioners about real day-to-day work, early mistakes, and transferable skills.
+- Skill-Based Volunteering: Professionals reviewing study notes, leading digital literacy demos, or mentoring college coordinators on project planning.
+- Shared Writing & Case Reflections: Publishing short field articles documenting what students asked, what changed, and where institutions need continued support.
+
+If you represent a corporate CSR team, school, college department, or student club, SUNFLOWR makes starting a conversation effortless — submit a short partnership note or share a reflection in our Writers & Articles space.`,
+    category: 'Corporate & CSR',
+    authorName: 'SUNFLOWR Editorial Team',
+    authorRole: 'Editorial Guide',
+    authorOrganization: 'SUNFLOWR',
+    imageUrl: MEDIA_ASSETS.about,
+    readMinutes: 3,
     featured: true,
-    inspiringCount: 0,
-    helpfulCount: 0,
+    status: 'published',
   },
   {
-    id: 'note-chess-goal',
-    authorName: 'Chess Study Host',
-    category: 'goal',
-    message:
-      'This month’s gentle goal: play fewer rushed moves, review one classic endgame a week, and welcome every beginner who sits down at the board.',
-    communityId: 'chess-community',
-    status: 'approved',
-    featured: false,
-    inspiringCount: 0,
-    helpfulCount: 0,
-  },
-  {
-    id: 'note-skill-speaking',
-    authorName: 'Volunteer Contributor',
-    category: 'skill',
-    message:
-      'I can share: simple frameworks to structure a 3-minute presentation or speak clearly in small groups without overthinking every word.',
-    communityId: 'youth-development',
-    status: 'approved',
-    featured: false,
-    inspiringCount: 0,
-    helpfulCount: 0,
+    id: 'art-write-for-sunflowr',
+    slug: 'how-to-share-your-first-article-on-sunflowr',
+    title: 'Share Your Voice: What You Can Write About on SUNFLOWR',
+    summary:
+      'No account or formal credentials required — invite your NGO, volunteer circle, CSR team, or student club to publish practical stories and reflections.',
+    content: `Every community holds practical lessons that deserve to be written down. A volunteer who figured out how to keep a weekend reading circle lively, a teacher adapting digital tools for a bilingual classroom, or an NGO sharing an honest retrospective — these perspectives help everyone learn faster.
+
+Who can send an article?
+- NGOs & Grassroots Organisations sharing program insights, community needs, or lessons learned.
+- Volunteers writing about what moved, surprised, or challenged them in the field.
+- Corporate & CSR Teams reflecting on employee volunteering, mentoring, and purposeful partnerships.
+- Educational Institutions, Faculty & Students sharing classroom experiments, club initiatives, and career questions.
+
+How publishing works:
+1. Click "Send Your Article" anywhere in the Articles section — no login needed.
+2. Add your title, category, author name, a private contact email or phone number (never shown publicly), and your draft.
+3. Our editorial team reviews every submission for clarity, respect, and authenticity before publishing it live.
+
+Keep your tone human, grounded, and honest. Practical clarity beats jargon every time.`,
+    category: 'Educational Institutions',
+    authorName: 'SUNFLOWR Editorial Team',
+    authorRole: 'Editorial Guide',
+    authorOrganization: 'SUNFLOWR',
+    imageUrl: MEDIA_ASSETS.reading,
+    readMinutes: 2,
+    featured: true,
+    status: 'published',
   },
 ];
 

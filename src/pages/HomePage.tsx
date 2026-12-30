@@ -1,10 +1,6 @@
 import { useState } from 'react';
-import {
-  ArrowRight,
-  Compass,
-  Hand,
-  MessageSquareHeart,
-} from 'lucide-react';
+import { ArrowRight, Hand, PenLine } from 'lucide-react';
+import { AudiencePathwaysSection } from '../components/AudiencePathwaysSection';
 import { HighlightsStrip } from '../components/HighlightsStrip';
 import { PartnersSection } from '../components/PartnersSection';
 import { Reveal } from '../components/Reveal';
@@ -13,6 +9,7 @@ import { MEDIA_ASSETS } from '../data/starterContent';
 import { useRouter } from '../lib/router';
 import {
   EVENT_STATUS_LABELS,
+  type Article,
   type CircleProposal,
   type Community,
   type Partner,
@@ -20,7 +17,6 @@ import {
   type SavedItem,
   type SitePageContent,
   type SunflowrEvent,
-  type TableNote,
   type WhatsAppGroup,
 } from '../types/sunflowr';
 
@@ -30,15 +26,13 @@ interface HomePageProps {
   groups: WhatsAppGroup[];
   programs: Program[];
   events: SunflowrEvent[];
-  tableNotes: TableNote[];
+  articles: Article[];
   circleProposals: CircleProposal[];
   partners: Partner[];
   isSaved: (kind: SavedItem['kind'], id: string) => boolean;
   onToggleSave: (item: Omit<SavedItem, 'key' | 'savedAt'>) => void;
   hasRaisedHand: (id: string) => boolean;
   onMarkHandRaised: (id: string) => void;
-  hasReacted: (noteId: string, reaction: 'inspiring' | 'helpful') => boolean;
-  onMarkReacted: (noteId: string, reaction: 'inspiring' | 'helpful') => void;
 }
 
 export function HomePage({
@@ -47,12 +41,13 @@ export function HomePage({
   groups,
   programs,
   events,
-  tableNotes,
+  articles,
   circleProposals,
   partners,
 }: HomePageProps) {
   const { navigate } = useRouter();
   const [showcaseTab, setShowcaseTab] = useState<'events' | 'sessions'>('events');
+  const displayArticles = articles.slice(0, 3);
 
   const featuredPrograms = programs.filter((p) => p.featured).slice(0, 3);
   const displayPrograms =
@@ -142,10 +137,8 @@ export function HomePage({
       <HighlightsStrip
         communities={communities}
         events={events}
-        tableNotes={tableNotes}
+        articles={articles}
         circleProposals={circleProposals}
-        onJumpToMatcher={() => navigate('/communities#fit-matcher')}
-        onJumpToTable={() => navigate('/communities#sunflowr-table')}
         onJumpToCircles={() => navigate('/communities#circle-proposals')}
       />
 
@@ -228,7 +221,7 @@ export function HomePage({
                     image: homeContent.whatWeDoImage1Url || MEDIA_ASSETS.reading,
                     alt: 'Peer learning and reading discussion circle',
                     cta: 'See sessions',
-                    path: '/education#sessions',
+                    path: '/education',
                   },
                   {
                     index: '02',
@@ -238,7 +231,7 @@ export function HomePage({
                     image: homeContent.whatWeDoImage2Url || MEDIA_ASSETS.education,
                     alt: 'Volunteers supporting community education activities',
                     cta: 'Ways to volunteer',
-                    path: '/education#volunteering',
+                    path: '/education',
                   },
                   {
                     index: '03',
@@ -309,12 +302,12 @@ export function HomePage({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
               {displayCommunities.map((comm) => (
                 <article
                   key={comm.id}
                   onClick={() => navigate(`/communities/${comm.slug}`)}
-                  className="relative aspect-[4/4.3] rounded-2xl overflow-hidden cursor-pointer group shadow-sm shadow-[#30245D]/10"
+                  className="relative aspect-[4/4.3] shrink-0 w-[72vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start rounded-2xl overflow-hidden cursor-pointer group shadow-sm shadow-[#30245D]/10"
                 >
                   <SafeImage
                     src={comm.imageUrl}
@@ -340,19 +333,11 @@ export function HomePage({
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => navigate('/communities#fit-matcher')}
+                onClick={() => navigate('/articles')}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-[#E6E1F0] hover:border-[#30245D]/40 text-xs font-bold text-[#30245D] transition-colors cursor-pointer"
               >
-                <Compass className="w-3.5 h-3.5" />
-                Find Your Fit
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/communities#sunflowr-table')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-[#E6E1F0] hover:border-[#30245D]/40 text-xs font-bold text-[#30245D] transition-colors cursor-pointer"
-              >
-                <MessageSquareHeart className="w-3.5 h-3.5" />
-                Sunflowr Table ({tableNotes.length})
+                <PenLine className="w-3.5 h-3.5" />
+                Writers & Articles ({articles.length})
               </button>
               <button
                 type="button"
@@ -420,12 +405,12 @@ export function HomePage({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="flex gap-4 sm:gap-5 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
                   {upcomingEvents.map((evt) => (
                     <article
                       key={evt.id}
                       onClick={() => navigate(`/events/${evt.slug}`)}
-                      className="bg-white border border-[#E6E1F0] rounded-xl overflow-hidden flex flex-col cursor-pointer card-lift group"
+                      className="shrink-0 w-[80vw] sm:w-[310px] md:w-[calc(33.333%-13.5px)] snap-start bg-white border border-[#E6E1F0] rounded-xl overflow-hidden flex flex-col cursor-pointer card-lift group"
                     >
                       <div className="aspect-[16/9] w-full overflow-hidden bg-[#F5F3FA]">
                         <SafeImage
@@ -453,12 +438,12 @@ export function HomePage({
                 </div>
               )
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="flex gap-4 sm:gap-5 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
                 {displayPrograms.map((program) => (
                   <article
                     key={program.id}
                     onClick={() => navigate(`/education#prog-${program.id}`)}
-                    className="bg-white border border-[#E6E1F0] rounded-xl overflow-hidden flex flex-col cursor-pointer card-lift group"
+                    className="shrink-0 w-[80vw] sm:w-[310px] md:w-[calc(33.333%-13.5px)] snap-start bg-white border border-[#E6E1F0] rounded-xl overflow-hidden flex flex-col cursor-pointer card-lift group"
                   >
                     {program.imageUrl ? (
                       <div className="aspect-[16/9] w-full overflow-hidden bg-[#F5F3FA]">
@@ -489,7 +474,93 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 5. Partners & Collaborators (Home Page Only) */}
+      {/* 5. Role-Based Pathways (NGOs, Volunteers, Corporate & CSR, Educational Institutions) */}
+      <Reveal>
+        <AudiencePathwaysSection />
+      </Reveal>
+
+      {/* 6. Writers & Articles Preview */}
+      <section className="bg-white border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-14 lg:py-16">
+          <Reveal>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-[#5C5470] mb-1">
+                  Writers & Articles
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#30245D] leading-tight">
+                  Voices from the Field
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/articles?submit=1')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <PenLine className="w-3.5 h-3.5" />
+                  Send Your Article
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/articles')}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  All articles
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {displayArticles.length === 0 ? (
+              <div className="bg-[#F5F3FA] border border-[#E6E1F0] rounded-xl p-8 text-center">
+                <p className="text-sm font-medium text-[#30245D]">
+                  Share the first reflection or guide from your NGO, volunteer work, or campus.
+                </p>
+              </div>
+            ) : (
+              <div className="flex gap-4 sm:gap-5 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
+                {displayArticles.map((art) => (
+                  <article
+                    key={art.id}
+                    onClick={() => navigate(`/articles/${art.slug}`)}
+                    className="shrink-0 w-[80vw] sm:w-[310px] md:w-[calc(33.333%-13.5px)] snap-start bg-white border border-[#E6E1F0] rounded-xl overflow-hidden flex flex-col cursor-pointer card-lift group"
+                  >
+                    {art.imageUrl ? (
+                      <div className="aspect-[16/9] w-full overflow-hidden bg-[#F5F3FA]">
+                        <SafeImage
+                          src={art.imageUrl}
+                          alt={art.title}
+                          className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="p-4.5 flex flex-col flex-1">
+                      <p className="text-[11px] font-medium text-[#5C5470] tabular-nums">
+                        {art.category} · {art.readMinutes} min read
+                      </p>
+                      <h3 className="mt-1 text-base font-bold text-[#30245D] leading-snug">
+                        {art.title}
+                      </h3>
+                      <p className="mt-2 text-xs text-[#5C5470] leading-relaxed line-clamp-2 flex-1">
+                        {art.summary}
+                      </p>
+                      <p className="mt-3 pt-3 border-t border-[#F5F3FA] text-xs font-semibold text-[#30245D] flex items-center justify-between">
+                        <span className="text-[#5C5470] truncate">{art.authorName}</span>
+                        <span className="inline-flex items-center gap-1 shrink-0">
+                          Read <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 7. Partners & Collaborators (Home Page Only) */}
       <Reveal>
         <PartnersSection partners={partners} />
       </Reveal>

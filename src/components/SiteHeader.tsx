@@ -8,7 +8,7 @@ const NAV_ITEMS = [
   { label: 'Education', path: '/education' },
   { label: 'Communities', path: '/communities' },
   { label: 'Events', path: '/events' },
-  { label: 'Contact', path: '/contact' },
+  { label: 'Articles', path: '/articles' },
 ];
 
 interface SiteHeaderProps {

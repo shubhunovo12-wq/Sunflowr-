@@ -12,12 +12,12 @@ import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_HOME_CONTENT,
   DEFAULT_SITE_SETTINGS,
+  STARTER_ARTICLES,
   STARTER_CIRCLE_PROPOSALS,
   STARTER_COMMUNITIES,
   STARTER_EVENTS,
   STARTER_MEDIA_ASSETS,
   STARTER_PROGRAMS,
-  STARTER_TABLE_NOTES,
   STARTER_WHATSAPP_GROUPS,
 } from './data/starterContent';
 import { useSavedItems } from './hooks/useSavedItems';
@@ -27,6 +27,8 @@ import { RouterProvider, useRouter } from './lib/router';
 import { AboutPage } from './pages/AboutPage';
 import { AdminAuthGate } from './pages/admin/AdminAuthGate';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { ArticleDetailPage } from './pages/ArticleDetailPage';
+import { ArticlesPage } from './pages/ArticlesPage';
 import { CommunitiesPage } from './pages/CommunitiesPage';
 import { CommunityDetailPage } from './pages/CommunityDetailPage';
 import { ContactPage } from './pages/ContactPage';
@@ -45,7 +47,7 @@ const INITIAL_BUNDLE: PublicSiteBundle = {
   programs: STARTER_PROGRAMS,
   events: STARTER_EVENTS,
   media: STARTER_MEDIA_ASSETS,
-  tableNotes: STARTER_TABLE_NOTES,
+  articles: STARTER_ARTICLES,
   circleProposals: STARTER_CIRCLE_PROPOSALS,
   partners: [],
   usingStarterFallback: true,
@@ -135,6 +137,7 @@ function SunflowrShell() {
   // Match dynamic detail routes
   const communitySlugMatch = route.path.match(/^\/communities\/([a-z0-9-]+)$/i);
   const eventSlugMatch = route.path.match(/^\/events\/([a-z0-9-]+)$/i);
+  const articleSlugMatch = route.path.match(/^\/articles\/([a-z0-9-]+)$/i);
 
   let pageView = (
     <HomePage
@@ -143,15 +146,13 @@ function SunflowrShell() {
       groups={siteData.groups}
       programs={siteData.programs}
       events={siteData.events}
-      tableNotes={siteData.tableNotes}
+      articles={siteData.articles}
       circleProposals={siteData.circleProposals}
       partners={siteData.partners}
       isSaved={savedStore.isSaved}
       onToggleSave={savedStore.toggleSave}
       hasRaisedHand={savedStore.hasRaisedHand}
       onMarkHandRaised={savedStore.markHandRaised}
-      hasReacted={savedStore.hasReacted}
-      onMarkReacted={savedStore.markReacted}
     />
   );
 
@@ -166,21 +167,39 @@ function SunflowrShell() {
         onToggleSave={savedStore.toggleSave}
       />
     );
+  } else if (route.path === '/articles') {
+    pageView = (
+      <ArticlesPage
+        articles={siteData.articles}
+        isSaved={savedStore.isSaved}
+        onToggleSave={savedStore.toggleSave}
+        defaultCategoryParam={route.params.category}
+        autoOpenSubmit={route.params.submit === '1'}
+      />
+    );
+  } else if (articleSlugMatch) {
+    const slug = articleSlugMatch[1].toLowerCase();
+    const article = siteData.articles.find((a) => a.slug.toLowerCase() === slug);
+    pageView = (
+      <ArticleDetailPage
+        article={article}
+        allArticles={siteData.articles}
+        isSaved={savedStore.isSaved}
+        onToggleSave={savedStore.toggleSave}
+      />
+    );
   } else if (route.path === '/communities') {
     pageView = (
       <CommunitiesPage
         communities={siteData.communities}
         groups={siteData.groups}
-        programs={siteData.programs}
         events={siteData.events}
-        tableNotes={siteData.tableNotes}
+        articles={siteData.articles}
         circleProposals={siteData.circleProposals}
         isSaved={savedStore.isSaved}
         onToggleSave={savedStore.toggleSave}
         hasRaisedHand={savedStore.hasRaisedHand}
         onMarkHandRaised={savedStore.markHandRaised}
-        hasReacted={savedStore.hasReacted}
-        onMarkReacted={savedStore.markReacted}
       />
     );
   } else if (communitySlugMatch) {
@@ -256,7 +275,7 @@ function SunflowrShell() {
         groups={siteData.groups}
         programs={siteData.programs}
         events={siteData.events}
-        tableNotes={siteData.tableNotes}
+        articles={siteData.articles}
         circleProposals={siteData.circleProposals}
       />
 
