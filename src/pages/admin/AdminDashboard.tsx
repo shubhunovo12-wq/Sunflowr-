@@ -58,7 +58,7 @@ import {
   upsertWhatsAppGroup,
   type AdminSiteBundle,
 } from '../../lib/dataService';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../../lib/firebase';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL, CO_ADMIN_EMAILS } from '../../lib/firebase';
 import { useRouter } from '../../lib/router';
 import {
   CIRCLE_STATUS_LABELS,
@@ -1774,6 +1774,14 @@ export function AdminDashboard({
                         <td className="py-3 px-4 text-[#5C5470]">Protected owner</td>
                         <td className="py-3 px-6 text-right text-xs text-[#5C5470]">Cannot remove</td>
                       </tr>
+                      {CO_ADMIN_EMAILS.map((email) => (
+                        <tr key={email} className="bg-[#F5F3FA]/25">
+                          <td className="py-3 px-6 font-semibold text-[#30245D]">Authorized Co-Admin</td>
+                          <td className="py-3 px-4 text-[#201B2B]">{email}</td>
+                          <td className="py-3 px-4 text-[#5C5470]">Co-Admin (rules-verified)</td>
+                          <td className="py-3 px-6 text-right text-xs text-[#5C5470]">Managed in rules</td>
+                        </tr>
+                      ))}
                       {bundle.admins.map((admin) => {
                         const isSelf = admin.uid === user.uid;
                         const isOwner = admin.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();

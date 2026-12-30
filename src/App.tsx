@@ -22,7 +22,7 @@ import {
 } from './data/starterContent';
 import { useSavedItems } from './hooks/useSavedItems';
 import { loadPublicSiteData, type PublicSiteBundle } from './lib/dataService';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL, db, testConnection } from './lib/firebase';
+import { auth, db, isBootstrappedAdminEmail, testConnection } from './lib/firebase';
 import { RouterProvider, useRouter } from './lib/router';
 import { AboutPage } from './pages/AboutPage';
 import { AdminAuthGate } from './pages/admin/AdminAuthGate';
@@ -100,7 +100,7 @@ function SunflowrShell() {
         setAuthReady(true);
         return;
       }
-      if (currentUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+      if (isBootstrappedAdminEmail(currentUser.email)) {
         setIsAuthorizedAdmin(true);
         setAuthReady(true);
         return;
