@@ -46,6 +46,12 @@
         "secondaryBody": { "type": "string", "maxLength": 2000 },
         "missionText": { "type": "string", "maxLength": 800 },
         "visionText": { "type": "string", "maxLength": 800 },
+        "heroImageUrl": { "type": "string", "maxLength": 600 },
+        "whoWeAreImageUrl": { "type": "string", "maxLength": 600 },
+        "whatWeDoImage1Url": { "type": "string", "maxLength": 600 },
+        "whatWeDoImage2Url": { "type": "string", "maxLength": 600 },
+        "whatWeDoImage3Url": { "type": "string", "maxLength": 600 },
+        "ctaImageUrl": { "type": "string", "maxLength": 600 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["pageKey", "heroTitle", "heroSubtitle", "introHeading", "introBody", "secondaryHeading", "secondaryBody", "missionText", "visionText", "updatedAt"]
@@ -237,6 +243,19 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "status", "createdAt"]
+    },
+    "UploadedMedia": {
+      "title": "UploadedMedia",
+      "description": "Compressed image binary data (base64, max 380k chars) uploaded by administrators directly from device/gallery.",
+      "type": "object",
+      "properties": {
+        "mimeType": { "type": "string", "enum": ["image/webp", "image/jpeg", "image/png"] },
+        "data": { "type": "string", "minLength": 16, "maxLength": 480000 },
+        "folder": { "type": "string", "enum": ["communities", "programs", "events", "partners", "media"] },
+        "sizeBytes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mimeType", "data", "folder", "sizeBytes", "createdAt"]
     }
   },
   "firestore": {
@@ -287,6 +306,10 @@
     "/newsletterSubscribers/{subId}": {
       "schema": { "$ref": "#/entities/NewsletterSubscriber" },
       "description": "Email-only newsletter subscribers (write-only for public, admin-only read/export/manage)."
+    },
+    "/uploadedMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/UploadedMedia" },
+      "description": "Admin-uploaded compressed images referenced via media-doc:<id>."
     }
   }
 }

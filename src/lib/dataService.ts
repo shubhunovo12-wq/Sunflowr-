@@ -27,6 +27,7 @@ import {
 } from '../data/starterContent';
 import {
   isValidEmail,
+  normalizeImageUrl,
   type AdminUserRecord,
   type CircleProposal,
   type CircleProposalStatus,
@@ -52,6 +53,7 @@ import {
   type WhatsAppGroupPrivate,
 } from '../types/sunflowr';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { deleteUploadedMediaDocIfOwned } from './imageUpload';
 
 export interface PublicSiteBundle {
   settings: SiteSettings;
@@ -452,6 +454,12 @@ export async function saveSitePage(content: Omit<SitePageContent, 'updatedAt'>):
       secondaryBody: content.secondaryBody.trim().slice(0, 2000),
       missionText: content.missionText.trim().slice(0, 800),
       visionText: content.visionText.trim().slice(0, 800),
+      heroImageUrl: normalizeImageUrl(content.heroImageUrl || '').slice(0, 600),
+      whoWeAreImageUrl: normalizeImageUrl(content.whoWeAreImageUrl || '').slice(0, 600),
+      whatWeDoImage1Url: normalizeImageUrl(content.whatWeDoImage1Url || '').slice(0, 600),
+      whatWeDoImage2Url: normalizeImageUrl(content.whatWeDoImage2Url || '').slice(0, 600),
+      whatWeDoImage3Url: normalizeImageUrl(content.whatWeDoImage3Url || '').slice(0, 600),
+      ctaImageUrl: normalizeImageUrl(content.ctaImageUrl || '').slice(0, 600),
       updatedAt: serverTimestamp(),
     };
     if (existing.exists()) {
@@ -700,7 +708,7 @@ export async function addMediaAsset(asset: Omit<MediaAsset, 'id' | 'createdAt'>)
   try {
     await setDoc(doc(db, 'media', id), {
       title: asset.title.trim().slice(0, 120),
-      url: asset.url.trim().slice(0, 600),
+      url: normalizeImageUrl(asset.url).slice(0, 600),
       altText: asset.altText.trim().slice(0, 240),
       category: asset.category,
       createdAt: serverTimestamp(),
@@ -711,9 +719,10 @@ export async function addMediaAsset(asset: Omit<MediaAsset, 'id' | 'createdAt'>)
   }
 }
 
-export async function removeMediaAsset(id: string): Promise<void> {
+export async function removeMediaAsset(id: string, url?: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'media', id));
+    await deleteUploadedMediaDocIfOwned(url);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `media/${id}`);
   }

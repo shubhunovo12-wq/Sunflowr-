@@ -42,6 +42,7 @@ service cloud.firestore {
     function isSafeUrl(val, maxLen) {
       return val is string && val.size() <= maxLen && (
         val == '' ||
+        val.matches('^media-doc:[A-Za-z0-9_\\-]{3,128}$') ||
         val.matches('^https://[A-Za-z0-9.-]+(:[0-9]+)?(/.*)?$') ||
         (val.matches('^/src/assets/images/[A-Za-z0-9_./-]+$') && !val.matches('.*\\.\\..*'))
       );
@@ -83,7 +84,7 @@ service cloud.firestore {
 
     function isValidSitePage(data) {
       return data.keys().hasAll(['pageKey', 'heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'updatedAt'])
-        && data.keys().hasOnly(['pageKey', 'heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'updatedAt'])
+        && data.keys().hasOnly(['pageKey', 'heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'heroImageUrl', 'whoWeAreImageUrl', 'whatWeDoImage1Url', 'whatWeDoImage2Url', 'whatWeDoImage3Url', 'ctaImageUrl', 'updatedAt'])
         && (data.pageKey == 'home' || data.pageKey == 'about')
         && isStr(data.heroTitle, 0, 160)
         && isStr(data.heroSubtitle, 0, 600)
@@ -93,6 +94,12 @@ service cloud.firestore {
         && isStr(data.secondaryBody, 0, 2000)
         && isStr(data.missionText, 0, 800)
         && isStr(data.visionText, 0, 800)
+        && (!('heroImageUrl' in data) || isSafeUrl(data.heroImageUrl, 600))
+        && (!('whoWeAreImageUrl' in data) || isSafeUrl(data.whoWeAreImageUrl, 600))
+        && (!('whatWeDoImage1Url' in data) || isSafeUrl(data.whatWeDoImage1Url, 600))
+        && (!('whatWeDoImage2Url' in data) || isSafeUrl(data.whatWeDoImage2Url, 600))
+        && (!('whatWeDoImage3Url' in data) || isSafeUrl(data.whatWeDoImage3Url, 600))
+        && (!('ctaImageUrl' in data) || isSafeUrl(data.ctaImageUrl, 600))
         && data.updatedAt is timestamp;
     }
 
@@ -261,7 +268,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if (pageId == 'home' || pageId == 'about') && isValidSitePage(incoming()) && isAdmin() && incoming().pageKey == pageId && incoming().updatedAt == request.time;
       allow update: if (pageId == 'home' || pageId == 'about') && isValidSitePage(incoming()) && isAdmin()
-        && incoming().diff(existing()).affectedKeys().hasOnly(['heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'heroImageUrl', 'whoWeAreImageUrl', 'whatWeDoImage1Url', 'whatWeDoImage2Url', 'whatWeDoImage3Url', 'ctaImageUrl', 'updatedAt'])
         && incoming().pageKey == existing().pageKey
         && incoming().updatedAt == request.time;
       allow delete: if false;
@@ -507,6 +514,26 @@ service cloud.firestore {
         && incoming().email == existing().email
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
       allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    // --- Admin-Uploaded Compressed Images (referenced via media-doc:<id>) ---
+    function isValidUploadedMedia(data) {
+      return data.keys().hasAll(['mimeType', 'data', 'folder', 'sizeBytes', 'createdAt'])
+        && data.keys().hasOnly(['mimeType', 'data', 'folder', 'sizeBytes', 'createdAt'])
+        && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.data is string && data.data.size() >= 16 && data.data.size() <= 480000
+        && data.folder in ['communities', 'programs', 'events', 'partners', 'media']
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 400000
+        && data.createdAt is timestamp;
+    }
+
+    match /uploadedMedia/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAdmin();
+      allow create: if isValidId(mediaId) && isValidUploadedMedia(incoming()) && isAdmin()
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(mediaId) && isAdmin();
     }
   }
 }

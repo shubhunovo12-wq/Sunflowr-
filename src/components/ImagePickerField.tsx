@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import {
   Check,
+  CheckCircle2,
   Images,
   Link2,
   Loader2,
@@ -8,11 +9,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { uploadImageToStorage, type MediaUploadFolder } from '../lib/imageUpload';
-import type { MediaAsset } from '../types/sunflowr';
+import { isValidMediaDocRef, normalizeImageUrl, type MediaAsset } from '../types/sunflowr';
 import { SafeImage } from './SafeImage';
 
 interface ImagePickerFieldProps {
   label: string;
+  description?: string;
   value: string;
   onChange: (nextUrl: string) => void;
   mediaOptions: MediaAsset[];
@@ -38,6 +40,7 @@ const FOLDER_TO_CATEGORY: Record<MediaUploadFolder, MediaAsset['category']> = {
 
 export function ImagePickerField({
   label,
+  description,
   value,
   onChange,
   mediaOptions,
@@ -49,6 +52,7 @@ export function ImagePickerField({
 }: ImagePickerFieldProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadedSizeKb, setUploadedSizeKb] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [showGallery, setShowGallery] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -57,10 +61,12 @@ export function ImagePickerField({
   const handleFile = async (file?: File | null) => {
     if (!file) return;
     setError('');
+    setUploadedSizeKb(null);
     setUploading(true);
     try {
       const result = await uploadImageToStorage(file, folder, { maxDim });
       onChange(result.url);
+      setUploadedSizeKb(Math.max(1, Math.round(result.sizeBytes / 1024)));
       if (onUploadedToLibrary) {
         try {
           await onUploadedToLibrary({
@@ -70,7 +76,6 @@ export function ImagePickerField({
             category: FOLDER_TO_CATEGORY[folder],
           });
         } catch (libErr) {
-          // Non-fatal: the image URL itself already uploaded and is set on the form
           console.error('Could not save uploaded image to Media Library:', libErr);
         }
       }
@@ -94,19 +99,27 @@ export function ImagePickerField({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <label className="block text-xs font-semibold text-[#5C5470]">
-          {label}
-          {optional ? <span className="font-normal text-[#5C5470]/80"> (optional)</span> : null}
-        </label>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <label className="block text-xs font-semibold text-[#30245D]">
+            {label}
+            {optional ? <span className="font-normal text-[#5C5470]/80"> (optional)</span> : null}
+          </label>
+          {description ? (
+            <p className="text-[11px] text-[#5C5470] mt-0.5 leading-snug">{description}</p>
+          ) : null}
+        </div>
         {value ? (
           <button
             type="button"
-            onClick={() => onChange('')}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 hover:underline cursor-pointer"
+            onClick={() => {
+              setUploadedSizeKb(null);
+              onChange('');
+            }}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 hover:underline shrink-0 cursor-pointer"
           >
             <Trash2 className="w-3 h-3" />
-            Remove
+            Clear
           </button>
         ) : null}
       </div>
@@ -206,14 +219,20 @@ export function ImagePickerField({
 
         {/* Optional HTTPS URL paste box */}
         {showUrlInput ? (
-          <div className="mt-3 pt-3 border-t border-[#E6E1F0]">
+          <div className="mt-3 pt-3 border-t border-[#E6E1F0] space-y-1.5">
             <input
               type="text"
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder="https://... or /src/assets/images/..."
+              value={isValidMediaDocRef(value) ? '' : value}
+              onChange={(e) => {
+                setUploadedSizeKb(null);
+                onChange(normalizeImageUrl(e.target.value));
+              }}
+              placeholder="Paste an https:// image link or Google Drive share link..."
               className="w-full px-3 py-2 text-xs bg-white border border-[#E6E1F0] rounded-lg text-[#201B2B] focus:border-[#30245D] outline-none"
             />
+            <p className="text-[11px] text-[#5C5470]">
+              Google Drive share links (set to “Anyone with the link”) are converted automatically.
+            </p>
           </div>
         ) : null}
 
@@ -262,6 +281,13 @@ export function ImagePickerField({
           </div>
         ) : null}
       </div>
+
+      {uploadedSizeKb !== null && value ? (
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          Photo uploaded and saved ({uploadedSizeKb} KB).
+        </p>
+      ) : null}
 
       {error ? (
         <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 break-words">

@@ -123,7 +123,7 @@ export function HomePage({
             <div className="lg:col-span-6">
               <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl shadow-black/35 aspect-[16/10] ring-1 ring-white/15">
                 <SafeImage
-                  src={MEDIA_ASSETS.hero}
+                  src={homeContent.heroImageUrl || MEDIA_ASSETS.hero}
                   alt="Students, educators, and volunteers engaged in a sunlit learning discussion"
                   className="w-full h-full"
                   priority
@@ -149,7 +149,144 @@ export function HomePage({
         onJumpToCircles={() => navigate('/communities#circle-proposals')}
       />
 
-      {/* 3. Communities + Quick Interactive Hub Links */}
+      {/* 3. Who We Are & What We Do */}
+      <section className="bg-white border-b border-[#E6E1F0]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-14 lg:py-20">
+          <Reveal>
+            {/* Who We Are */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              <div className="lg:col-span-6 flex flex-col justify-center">
+                <p className="text-xs font-semibold tracking-wide text-[#5C5470] mb-2">
+                  Who We Are
+                </p>
+                <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold text-[#30245D] leading-[1.15] tracking-tight text-balance">
+                  {homeContent.introHeading}
+                </h2>
+                <p className="mt-4 text-base text-[#201B2B]/80 leading-relaxed max-w-xl">
+                  {homeContent.introBody}
+                </p>
+                <div className="mt-6 pt-5 border-t border-[#E6E1F0] max-w-xl">
+                  <p className="text-xs font-semibold text-[#5C5470] mb-1">Our Mission</p>
+                  <p className="text-sm font-medium text-[#30245D] leading-relaxed">
+                    {homeContent.missionText}
+                  </p>
+                </div>
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/about')}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 cursor-pointer"
+                  >
+                    Read our full story
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 flex">
+                <div className="w-full rounded-2xl overflow-hidden bg-[#F5F3FA] border border-[#E6E1F0] aspect-[4/3] lg:aspect-auto lg:min-h-[340px]">
+                  <SafeImage
+                    src={homeContent.whoWeAreImageUrl || MEDIA_ASSETS.about}
+                    alt="SUNFLOWR learners, mentors, and volunteers collaborating together"
+                    className="w-full h-full"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* What We Do */}
+            <div className="mt-14 pt-12 border-t border-[#E6E1F0]">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-semibold tracking-wide text-[#5C5470] mb-1.5">
+                    What We Do
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#30245D] leading-tight text-balance">
+                    {homeContent.secondaryHeading}
+                  </h2>
+                  <p className="mt-2.5 text-sm sm:text-base text-[#5C5470] leading-relaxed">
+                    {homeContent.secondaryBody}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/education')}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#30245D] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Explore programs
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {[
+                  {
+                    index: '01',
+                    title: 'Learning & Discussions',
+                    description:
+                      'Open sessions on career awareness, communication, digital literacy, and thoughtful conversations where everyone can ask questions.',
+                    image: homeContent.whatWeDoImage1Url || MEDIA_ASSETS.reading,
+                    alt: 'Peer learning and reading discussion circle',
+                    cta: 'See sessions',
+                    path: '/education#sessions',
+                  },
+                  {
+                    index: '02',
+                    title: 'Volunteering & Impact',
+                    description:
+                      'Students, educators, and professionals contributing time, teaching support, mentoring, and practical materials where needed most.',
+                    image: homeContent.whatWeDoImage2Url || MEDIA_ASSETS.education,
+                    alt: 'Volunteers supporting community education activities',
+                    cta: 'Ways to volunteer',
+                    path: '/education#volunteering',
+                  },
+                  {
+                    index: '03',
+                    title: 'Communities & Circles',
+                    description:
+                      'Welcoming WhatsApp groups across Education, Chess, Reading, and Youth growth so people stay connected beyond single events.',
+                    image: homeContent.whatWeDoImage3Url || MEDIA_ASSETS.youth,
+                    alt: 'Youth community members connecting and growing together',
+                    cta: 'Browse communities',
+                    path: '/communities',
+                  },
+                ].map((pillar) => (
+                  <article
+                    key={pillar.index}
+                    onClick={() => navigate(pillar.path)}
+                    className="flex flex-col border border-[#E6E1F0] rounded-2xl overflow-hidden bg-white cursor-pointer card-lift group"
+                  >
+                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#F5F3FA]">
+                      <SafeImage
+                        src={pillar.image}
+                        alt={pillar.alt}
+                        className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                    <div className="p-5 flex flex-col flex-1">
+                      <p className="text-xs font-medium text-[#5C5470] tabular-nums">
+                        {pillar.index}
+                      </p>
+                      <h3 className="mt-1 text-lg font-bold text-[#30245D] leading-snug">
+                        {pillar.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-[#5C5470] leading-relaxed flex-1">
+                        {pillar.description}
+                      </p>
+                      <span className="mt-4 pt-3 border-t border-[#F5F3FA] inline-flex items-center gap-1.5 text-xs font-semibold text-[#30245D]">
+                        {pillar.cta}
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 4. Communities + Quick Interactive Hub Links */}
       <section className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 lg:py-16">
           <Reveal>
@@ -357,12 +494,25 @@ export function HomePage({
         <PartnersSection partners={partners} />
       </Reveal>
 
-      {/* 6. Compact Get Involved Callout */}
+      {/* 7. Compact Get Involved Callout */}
       <section className="bg-[#F5F3FA]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-11 lg:py-14">
           <Reveal>
-            <div className="rounded-2xl hero-atmosphere text-white px-7 py-9 sm:px-10 sm:py-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-lg shadow-[#30245D]/15">
-              <div className="max-w-xl">
+            <div className="relative rounded-2xl overflow-hidden hero-atmosphere text-white px-7 py-9 sm:px-10 sm:py-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-lg shadow-[#30245D]/15">
+              {homeContent.ctaImageUrl ? (
+                <>
+                  <SafeImage
+                    src={homeContent.ctaImageUrl}
+                    alt="Get involved with SUNFLOWR"
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-r from-[#201B2B]/90 via-[#30245D]/82 to-[#30245D]/65"
+                  />
+                </>
+              ) : null}
+              <div className="relative max-w-xl">
                 <p className="text-xs font-semibold tracking-wide text-[#F4C542] mb-1.5">
                   Get Involved
                 </p>
@@ -370,7 +520,7 @@ export function HomePage({
                   Share what you know, volunteer, or collaborate with SUNFLOWR.
                 </h2>
               </div>
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="relative flex flex-wrap items-center gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => navigate('/contact?type=Education+volunteering')}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
-import { isValidSafeUrl } from '../types/sunflowr';
+import { getCachedMediaDocUrl, resolveMediaDocUrl } from '../lib/imageUpload';
+import { isValidMediaDocRef, isValidSafeUrl, normalizeImageUrl } from '../types/sunflowr';
 
 interface SafeImageProps {
   src?: string;
@@ -18,12 +19,70 @@ export function SafeImage({
   priority = false,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
+  const [resolvedSrc, setResolvedSrc] = useState<string>(() => {
+    if (!src) return '';
+    if (isValidMediaDocRef(src)) return getCachedMediaDocUrl(src) || '';
+    return normalizeImageUrl(src);
+  });
+  const [loadingDoc, setLoadingDoc] = useState<boolean>(() => {
+    return Boolean(src && isValidMediaDocRef(src) && !getCachedMediaDocUrl(src));
+  });
 
   useEffect(() => {
     setFailed(false);
+    if (!src) {
+      setResolvedSrc('');
+      setLoadingDoc(false);
+      return;
+    }
+
+    if (isValidMediaDocRef(src)) {
+      const cached = getCachedMediaDocUrl(src);
+      if (cached) {
+        setResolvedSrc(cached);
+        setLoadingDoc(false);
+        return;
+      }
+
+      let cancelled = false;
+      setLoadingDoc(true);
+      setResolvedSrc('');
+      void resolveMediaDocUrl(src).then((dataUrl) => {
+        if (cancelled) return;
+        if (dataUrl) {
+          setResolvedSrc(dataUrl);
+        } else {
+          setFailed(true);
+        }
+        setLoadingDoc(false);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setLoadingDoc(false);
+    setResolvedSrc(normalizeImageUrl(src));
   }, [src]);
 
-  const usable = Boolean(src && isValidSafeUrl(src) && !failed);
+  if (loadingDoc) {
+    return (
+      <div
+        className={`bg-[#F5F3FA] animate-pulse ${className}`}
+        role="img"
+        aria-label={alt}
+      />
+    );
+  }
+
+  const isDataImage =
+    resolvedSrc.startsWith('data:image/webp;base64,') ||
+    resolvedSrc.startsWith('data:image/jpeg;base64,') ||
+    resolvedSrc.startsWith('data:image/png;base64,');
+
+  const usable = Boolean(
+    resolvedSrc && !failed && (isDataImage || isValidSafeUrl(resolvedSrc))
+  );
 
   if (!usable) {
     return (
@@ -42,7 +101,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : 'lazy'}

@@ -48,7 +48,7 @@ export function AboutPage({ aboutContent }: { aboutContent: SitePageContent }) {
             <div className="lg:col-span-6 flex">
               <div className="w-full rounded-2xl overflow-hidden shadow-2xl shadow-black/30 ring-1 ring-white/15 min-h-[280px] lg:min-h-[380px]">
                 <SafeImage
-                  src={MEDIA_ASSETS.about}
+                  src={aboutContent.heroImageUrl || MEDIA_ASSETS.about}
                   alt="Educators and volunteers sitting together in a sunlit courtyard discussion circle"
                   className="w-full h-full"
                   priority
@@ -69,10 +69,19 @@ export function AboutPage({ aboutContent }: { aboutContent: SitePageContent }) {
                   {aboutContent.introHeading}
                 </h2>
               </div>
-              <div className="lg:col-span-8">
+              <div className="lg:col-span-8 space-y-6">
                 <p className="text-base sm:text-lg text-[#201B2B]/85 leading-relaxed max-w-2xl">
                   {aboutContent.introBody}
                 </p>
+                {aboutContent.whoWeAreImageUrl ? (
+                  <div className="rounded-2xl overflow-hidden border border-[#E6E1F0] bg-[#F5F3FA] aspect-[16/9] max-w-2xl">
+                    <SafeImage
+                      src={aboutContent.whoWeAreImageUrl}
+                      alt="SUNFLOWR community story"
+                      className="w-full h-full"
+                    />
+                  </div>
+                ) : null}
               </div>
             </div>
           </Reveal>

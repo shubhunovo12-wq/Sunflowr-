@@ -72,6 +72,12 @@ export interface SitePageContent {
   secondaryBody: string;
   missionText: string;
   visionText: string;
+  heroImageUrl?: string;
+  whoWeAreImageUrl?: string;
+  whatWeDoImage1Url?: string;
+  whatWeDoImage2Url?: string;
+  whatWeDoImage3Url?: string;
+  ctaImageUrl?: string;
   updatedAt?: unknown;
 }
 
@@ -242,8 +248,30 @@ export function isValidEmail(email: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 }
 
+export const MEDIA_DOC_PREFIX = 'media-doc:';
+
+export function isValidMediaDocRef(url: string): boolean {
+  return /^media-doc:[A-Za-z0-9_-]{3,128}$/.test(url.trim());
+}
+
+export function normalizeImageUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  // Convert Google Drive share links into direct embeddable image URLs
+  const driveFileMatch = trimmed.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/);
+  if (driveFileMatch) {
+    return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1400`;
+  }
+  const driveOpenMatch = trimmed.match(/^https:\/\/drive\.google\.com\/open\?id=([A-Za-z0-9_-]{10,})/);
+  if (driveOpenMatch) {
+    return `https://drive.google.com/thumbnail?id=${driveOpenMatch[1]}&sz=w1400`;
+  }
+  return trimmed;
+}
+
 export function isValidSafeUrl(url: string): boolean {
   if (!url) return true;
+  if (isValidMediaDocRef(url)) return true;
   if (/^\/src\/assets\/images\/[A-Za-z0-9_./-]+$/.test(url) && !url.includes('..')) return true;
   try {
     const parsed = new URL(url);

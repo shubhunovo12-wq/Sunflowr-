@@ -1,16 +1,22 @@
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { storage } from './firebase';
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { MEDIA_DOC_PREFIX, isValidMediaDocRef } from '../types/sunflowr';
+import { db } from './firebase';
 
 export type MediaUploadFolder = 'communities' | 'programs' | 'events' | 'partners' | 'media';
 
-const MAX_RAW_BYTES = 15 * 1024 * 1024; // 15 MB raw limit before client-side compression
-const ALLOWED_MIME_PREFIX = 'image/';
+const MAX_RAW_BYTES = 20 * 1024 * 1024; // 20 MB raw limit before client-side compression
+const MAX_BASE64_CHARS = 380_000; // ~280 KB binary, well under Firestore's 1 MB doc limit & 480k rule cap
+const ALLOWED_OUTPUT_MIMES = new Set(['image/webp', 'image/jpeg', 'image/png']);
 
 export interface UploadedImageResult {
   url: string;
   suggestedTitle: string;
   sizeBytes: number;
 }
+
+// Session-level cache so each uploaded image is fetched at most once per browser tab
+const resolvedCache = new Map<string, string>();
+const inFlightCache = new Map<string, Promise<string | null>>();
 
 function cleanFileTitle(name: string): string {
   const withoutExt = name.replace(/\.[^/.]+$/, '');
@@ -19,139 +25,220 @@ function cleanFileTitle(name: string): string {
   return cleaned.slice(0, 80);
 }
 
-async function compressImage(
-  file: File,
-  maxDim: number,
-  quality = 0.82
-): Promise<{ blob: Blob; ext: string; contentType: string }> {
-  // Keep small SVG/GIF untouched so vectors and animations stay intact
-  if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
-    const ext = file.type === 'image/gif' ? 'gif' : 'svg';
-    return { blob: file, ext, contentType: file.type };
-  }
+function makeMediaBlobId(): string {
+  const rand = Math.random().toString(36).slice(2, 9);
+  return `img-${Date.now().toString(36)}-${rand}`;
+}
 
-  return new Promise((resolve) => {
+function blobToBase64Parts(blob: Blob): Promise<{ mimeType: string; base64: string; dataUrl: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = dataUrl.indexOf(',');
+      if (commaIdx === -1) {
+        reject(new Error('Could not read compressed image data.'));
+        return;
+      }
+      const header = dataUrl.slice(0, commaIdx);
+      const mimeMatch = header.match(/^data:([^;]+);base64$/);
+      const mimeType = mimeMatch ? mimeMatch[1] : blob.type || 'image/jpeg';
+      const base64 = dataUrl.slice(commaIdx + 1);
+      resolve({ mimeType, base64, dataUrl });
+    };
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function loadHtmlImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
-      const { naturalWidth, naturalHeight } = img;
-      if (!naturalWidth || !naturalHeight) {
-        resolve({ blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' });
-        return;
-      }
-
-      const longest = Math.max(naturalWidth, naturalHeight);
-      const scale = longest > maxDim ? maxDim / longest : 1;
-      const targetW = Math.max(1, Math.round(naturalWidth * scale));
-      const targetH = Math.max(1, Math.round(naturalHeight * scale));
-
-      const canvas = document.createElement('canvas');
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve({ blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' });
-        return;
-      }
-
-      ctx.drawImage(img, 0, 0, targetW, targetH);
-
-      // Prefer WebP for smaller uploads; preserve PNG transparency for logos when PNG input is small
-      const wantPng = file.type === 'image/png' && maxDim <= 800;
-      const targetType = wantPng ? 'image/png' : 'image/webp';
-      const fallbackExt = wantPng ? 'png' : 'webp';
-
-      canvas.toBlob(
-        (blob) => {
-          if (blob) {
-            resolve({ blob, ext: fallbackExt, contentType: targetType });
-          } else {
-            canvas.toBlob(
-              (jpegBlob) => {
-                if (jpegBlob) {
-                  resolve({ blob: jpegBlob, ext: 'jpg', contentType: 'image/jpeg' });
-                } else {
-                  resolve({ blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' });
-                }
-              },
-              'image/jpeg',
-              quality
-            );
-          }
-        },
-        targetType,
-        quality
-      );
+      resolve(img);
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      resolve({ blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' });
+      reject(new Error('Could not open this image format. Please try a JPG, PNG, or WebP photo.'));
     };
     img.src = objectUrl;
   });
 }
 
-function mapStorageError(err: unknown): string {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err
-      ? String((err as { code?: unknown }).code)
-      : '';
-  const consoleLink = 'https://console.firebase.google.com/project/swift-catcher-m6t0w/storage';
+function renderToBlob(
+  img: HTMLImageElement,
+  maxDim: number,
+  mimeType: 'image/webp' | 'image/jpeg' | 'image/png',
+  quality: number
+): Promise<Blob | null> {
+  const { naturalWidth, naturalHeight } = img;
+  const longest = Math.max(naturalWidth || 1, naturalHeight || 1);
+  const scale = longest > maxDim ? maxDim / longest : 1;
+  const targetW = Math.max(1, Math.round(naturalWidth * scale));
+  const targetH = Math.max(1, Math.round(naturalHeight * scale));
 
-  if (code === 'storage/unauthorized') {
-    return `Upload blocked by Firebase Storage rules. Open ${consoleLink} → Rules, allow public read and authenticated admin write, then try again.`;
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return Promise.resolve(null);
+
+  if (mimeType === 'image/jpeg') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, targetW, targetH);
   }
-  if (code === 'storage/bucket-not-found' || code === 'storage/project-not-found') {
-    return `Firebase Storage is not enabled yet. Click "Get started" at ${consoleLink} to activate direct device uploads.`;
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+async function compressForFirestore(
+  file: File,
+  initialMaxDim: number
+): Promise<{ mimeType: 'image/webp' | 'image/jpeg' | 'image/png'; base64: string; dataUrl: string; sizeBytes: number }> {
+  const img = await loadHtmlImage(file);
+
+  // For small partner logos uploaded as PNG, try keeping transparency first
+  if (file.type === 'image/png' && initialMaxDim <= 640) {
+    for (const dim of [480, 360, 260]) {
+      const pngBlob = await renderToBlob(img, dim, 'image/png', 1);
+      if (pngBlob && pngBlob.size > 0) {
+        const parts = await blobToBase64Parts(pngBlob);
+        if (parts.mimeType === 'image/png' && parts.base64.length <= MAX_BASE64_CHARS) {
+          return {
+            mimeType: 'image/png',
+            base64: parts.base64,
+            dataUrl: parts.dataUrl,
+            sizeBytes: pngBlob.size,
+          };
+        }
+      }
+    }
   }
-  if (code === 'storage/retry-limit-exceeded') {
-    return 'Upload timed out. Check your connection or try a smaller image.';
+
+  // Step down dimensions and quality until the image is crisp AND compact enough for instant loading
+  const steps: { dim: number; quality: number }[] = [
+    { dim: Math.min(initialMaxDim, 1200), quality: 0.8 },
+    { dim: Math.min(initialMaxDim, 1000), quality: 0.72 },
+    { dim: Math.min(initialMaxDim, 840), quality: 0.66 },
+    { dim: Math.min(initialMaxDim, 680), quality: 0.6 },
+    { dim: Math.min(initialMaxDim, 520), quality: 0.52 },
+  ];
+
+  for (const preferredMime of ['image/webp', 'image/jpeg'] as const) {
+    for (const step of steps) {
+      const blob = await renderToBlob(img, step.dim, preferredMime, step.quality);
+      if (!blob || blob.size === 0) continue;
+      // Some older browsers silently fall back from WebP to PNG; skip oversized PNG fallbacks
+      if (!ALLOWED_OUTPUT_MIMES.has(blob.type)) continue;
+      const parts = await blobToBase64Parts(blob);
+      if (parts.base64.length <= MAX_BASE64_CHARS && ALLOWED_OUTPUT_MIMES.has(parts.mimeType)) {
+        return {
+          mimeType: parts.mimeType as 'image/webp' | 'image/jpeg' | 'image/png',
+          base64: parts.base64,
+          dataUrl: parts.dataUrl,
+          sizeBytes: blob.size,
+        };
+      }
+    }
   }
-  if (code === 'storage/canceled') {
-    return 'Upload was cancelled.';
-  }
-  if (code === 'storage/quota-exceeded') {
-    return 'Storage quota reached in Firebase.';
-  }
-  const msg = err instanceof Error ? err.message : '';
-  if (msg.toLowerCase().includes('cors') || msg.toLowerCase().includes('network')) {
-    return `Could not reach Firebase Storage. Verify Storage is enabled at ${consoleLink}.`;
-  }
-  return `Image upload failed. Make sure Firebase Storage is enabled at ${consoleLink} and your account is signed in.`;
+
+  throw new Error('This image is too complex to compress cleanly. Please try a simpler JPG or screenshot.');
 }
 
 export async function uploadImageToStorage(
   file: File,
   folder: MediaUploadFolder,
-  options?: { maxDim?: number; quality?: number }
+  options?: { maxDim?: number }
 ): Promise<UploadedImageResult> {
-  if (!file.type || !file.type.startsWith(ALLOWED_MIME_PREFIX)) {
+  if (!file.type || !file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (JPG, PNG, WebP, or GIF).');
   }
   if (file.size > MAX_RAW_BYTES) {
-    throw new Error('Image is too large (max 15 MB). Please choose a smaller photo.');
+    throw new Error('Image is too large (max 20 MB). Please choose a smaller photo.');
   }
 
-  const maxDim = options?.maxDim ?? (folder === 'partners' ? 600 : 1400);
-  const quality = options?.quality ?? 0.82;
-  const { blob, ext, contentType } = await compressImage(file, maxDim, quality);
-  const randomPart = Math.random().toString(36).slice(2, 8);
-  const filePath = `sunflowr-media/${folder}/${Date.now()}-${randomPart}.${ext}`;
+  const maxDim = options?.maxDim ?? (folder === 'partners' ? 520 : 1200);
+  const compressed = await compressForFirestore(file, maxDim);
+  const mediaId = makeMediaBlobId();
+  const docUrl = `${MEDIA_DOC_PREFIX}${mediaId}`;
 
   try {
-    const storageRef = ref(storage, filePath);
-    const snapshot = await uploadBytes(storageRef, blob, {
-      contentType,
-      cacheControl: 'public,max-age=31536000',
+    await setDoc(doc(db, 'uploadedMedia', mediaId), {
+      mimeType: compressed.mimeType,
+      data: compressed.base64,
+      folder,
+      sizeBytes: compressed.sizeBytes,
+      createdAt: serverTimestamp(),
     });
-    const url = await getDownloadURL(snapshot.ref);
+    resolvedCache.set(docUrl, compressed.dataUrl);
     return {
-      url,
+      url: docUrl,
       suggestedTitle: cleanFileTitle(file.name),
-      sizeBytes: blob.size,
+      sizeBytes: compressed.sizeBytes,
     };
   } catch (err) {
-    throw new Error(mapStorageError(err));
+    console.error('Could not save uploaded image:', err);
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.toLowerCase().includes('permission')) {
+      throw new Error('Upload denied. Make sure you are signed in with an authorized admin Google account.');
+    }
+    throw new Error('Could not save your image right now. Please try again.');
+  }
+}
+
+export function getCachedMediaDocUrl(url: string): string | null {
+  return resolvedCache.get(url) ?? null;
+}
+
+export async function resolveMediaDocUrl(url: string): Promise<string | null> {
+  if (!isValidMediaDocRef(url)) return null;
+  const cached = resolvedCache.get(url);
+  if (cached) return cached;
+
+  const existingPromise = inFlightCache.get(url);
+  if (existingPromise) return existingPromise;
+
+  const mediaId = url.slice(MEDIA_DOC_PREFIX.length);
+  const promise = (async () => {
+    try {
+      const snap = await getDoc(doc(db, 'uploadedMedia', mediaId));
+      if (!snap.exists()) return null;
+      const d = snap.data() as { mimeType?: unknown; data?: unknown };
+      if (
+        typeof d.mimeType === 'string' &&
+        ALLOWED_OUTPUT_MIMES.has(d.mimeType) &&
+        typeof d.data === 'string' &&
+        d.data.length > 0
+      ) {
+        const dataUrl = `data:${d.mimeType};base64,${d.data}`;
+        resolvedCache.set(url, dataUrl);
+        return dataUrl;
+      }
+      return null;
+    } catch (err) {
+      console.error('Could not load image:', mediaId, err);
+      return null;
+    } finally {
+      inFlightCache.delete(url);
+    }
+  })();
+
+  inFlightCache.set(url, promise);
+  return promise;
+}
+
+export async function deleteUploadedMediaDocIfOwned(url?: string): Promise<void> {
+  if (!url || !isValidMediaDocRef(url)) return;
+  const mediaId = url.slice(MEDIA_DOC_PREFIX.length);
+  resolvedCache.delete(url);
+  try {
+    await deleteDoc(doc(db, 'uploadedMedia', mediaId));
+  } catch (err) {
+    console.warn('Could not delete uploadedMedia blob:', mediaId, err);
   }
 }

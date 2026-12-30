@@ -72,6 +72,7 @@ import {
   GROUP_STATUS_LABELS,
   isValidEmail,
   isValidSafeUrl,
+  normalizeImageUrl,
   PARTNER_CATEGORIES,
   PARTNER_CATEGORY_LABELS,
   TABLE_NOTE_CATEGORIES,
@@ -116,7 +117,7 @@ type AdminTab =
 
 const SIDEBAR_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'pages', label: 'Home & About', icon: FileText },
+  { id: 'pages', label: 'Home, About & Images', icon: FileText },
   { id: 'programs', label: 'Education & Volunteering', icon: BookOpen },
   { id: 'communities', label: 'Communities', icon: Users },
   { id: 'groups', label: 'WhatsApp Groups', icon: MessageSquare },
@@ -279,12 +280,13 @@ export function AdminDashboard({
   };
 
   const handleAddMedia = async () => {
-    if (!newMedia.title.trim() || !newMedia.url.trim()) return;
-    if (!isValidSafeUrl(newMedia.url.trim())) {
+    const normalizedUrl = normalizeImageUrl(newMedia.url);
+    if (!newMedia.title.trim() || !normalizedUrl) return;
+    if (!isValidSafeUrl(normalizedUrl)) {
       flash('Please enter a valid https:// or asset image URL.');
       return;
     }
-    await addMediaAsset(newMedia);
+    await addMediaAsset({ ...newMedia, url: normalizedUrl });
     setNewMedia({ title: '', url: '', altText: '', category: 'general' });
     setMediaUploadError('');
     await refresh();
@@ -630,11 +632,17 @@ export function AdminDashboard({
             </div>
           ) : null}
 
-          {/* HOME & ABOUT */}
+          {/* HOME, ABOUT & PAGE IMAGES */}
           {!loading && bundle && tab === 'pages' && homeForm && aboutForm ? (
             <div className="space-y-8">
-              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-4">
-                <h2 className="text-lg font-bold text-[#30245D]">Homepage Content</h2>
+              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-6">
+                <div>
+                  <h2 className="text-lg font-bold text-[#30245D]">Homepage Content & Specific Images</h2>
+                  <p className="text-xs text-[#5C5470] mt-0.5">
+                    Edit the words and upload exact photos for every Home page spot — Hero, Who We Are, What We Do, and Get Involved. Leaving an image empty uses the default SUNFLOWR photo.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Hero heading</label>
@@ -644,30 +652,117 @@ export function AdminDashboard({
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Hero supporting text</label>
                     <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.heroSubtitle} onChange={(e) => setHomeForm({ ...homeForm, heroSubtitle: e.target.value })} />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#5C5470] mb-1">Introduction heading</label>
-                    <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introHeading} onChange={(e) => setHomeForm({ ...homeForm, introHeading: e.target.value })} />
+                  <ImagePickerField
+                    label="1. Home Hero Banner Image"
+                    description="Large main photo on the right side of the Home page top banner · Best fit: 16:10 wide landscape"
+                    value={homeForm.heroImageUrl || ''}
+                    onChange={(url) => setHomeForm({ ...homeForm, heroImageUrl: url })}
+                    mediaOptions={bundle.media}
+                    folder="media"
+                    onUploadedToLibrary={handleRegisterUploadedAsset}
+                    optional
+                  />
+
+                  <div className="pt-5 border-t border-[#E6E1F0] space-y-4">
+                    <h3 className="text-sm font-bold text-[#30245D]">Who We Are Section</h3>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#5C5470] mb-1">Who We Are heading</label>
+                      <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introHeading} onChange={(e) => setHomeForm({ ...homeForm, introHeading: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#5C5470] mb-1">Who We Are description</label>
+                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introBody} onChange={(e) => setHomeForm({ ...homeForm, introBody: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#5C5470] mb-1">Short Mission line (shown under Who We Are)</label>
+                      <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.missionText} onChange={(e) => setHomeForm({ ...homeForm, missionText: e.target.value })} />
+                    </div>
+                    <ImagePickerField
+                      label="2. Who We Are Section Photo"
+                      description="Editorial photo beside the Who We Are story · Best fit: 4:3 horizontal photo showing people, learning, or teamwork"
+                      value={homeForm.whoWeAreImageUrl || ''}
+                      onChange={(url) => setHomeForm({ ...homeForm, whoWeAreImageUrl: url })}
+                      mediaOptions={bundle.media}
+                      folder="media"
+                      onUploadedToLibrary={handleRegisterUploadedAsset}
+                      optional
+                    />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#5C5470] mb-1">Introduction body</label>
-                    <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introBody} onChange={(e) => setHomeForm({ ...homeForm, introBody: e.target.value })} />
+
+                  <div className="pt-5 border-t border-[#E6E1F0] space-y-4">
+                    <h3 className="text-sm font-bold text-[#30245D]">What We Do Section (3 Pillars)</h3>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#5C5470] mb-1">What We Do heading</label>
+                      <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryHeading} onChange={(e) => setHomeForm({ ...homeForm, secondaryHeading: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#5C5470] mb-1">What We Do intro text</label>
+                      <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryBody} onChange={(e) => setHomeForm({ ...homeForm, secondaryBody: e.target.value })} />
+                    </div>
+                    <div className="grid grid-cols-1 gap-4">
+                      <ImagePickerField
+                        label="3. What We Do — 01 Learning & Discussions"
+                        description="Card image for sessions, workshops, and peer discussions · Best fit: 16:10 landscape"
+                        value={homeForm.whatWeDoImage1Url || ''}
+                        onChange={(url) => setHomeForm({ ...homeForm, whatWeDoImage1Url: url })}
+                        mediaOptions={bundle.media}
+                        folder="programs"
+                        onUploadedToLibrary={handleRegisterUploadedAsset}
+                        optional
+                      />
+                      <ImagePickerField
+                        label="4. What We Do — 02 Volunteering & Impact"
+                        description="Card image for teaching support, mentoring, and volunteering drives · Best fit: 16:10 landscape"
+                        value={homeForm.whatWeDoImage2Url || ''}
+                        onChange={(url) => setHomeForm({ ...homeForm, whatWeDoImage2Url: url })}
+                        mediaOptions={bundle.media}
+                        folder="programs"
+                        onUploadedToLibrary={handleRegisterUploadedAsset}
+                        optional
+                      />
+                      <ImagePickerField
+                        label="5. What We Do — 03 Communities & Circles"
+                        description="Card image for Education, Chess, Reading, and Youth communities · Best fit: 16:10 landscape"
+                        value={homeForm.whatWeDoImage3Url || ''}
+                        onChange={(url) => setHomeForm({ ...homeForm, whatWeDoImage3Url: url })}
+                        mediaOptions={bundle.media}
+                        folder="communities"
+                        onUploadedToLibrary={handleRegisterUploadedAsset}
+                        optional
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#5C5470] mb-1">What We Do intro text</label>
-                    <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryBody} onChange={(e) => setHomeForm({ ...homeForm, secondaryBody: e.target.value })} />
+
+                  <div className="pt-5 border-t border-[#E6E1F0]">
+                    <ImagePickerField
+                      label="6. Bottom “Get Involved” Banner Photo"
+                      description="Optional photo behind the bottom callout banner (darkened softly so white text stays easy to read)"
+                      value={homeForm.ctaImageUrl || ''}
+                      onChange={(url) => setHomeForm({ ...homeForm, ctaImageUrl: url })}
+                      mediaOptions={bundle.media}
+                      folder="media"
+                      onUploadedToLibrary={handleRegisterUploadedAsset}
+                      optional
+                    />
                   </div>
                 </div>
+
                 <button
                   type="button"
-                  onClick={async () => { await saveSitePage(homeForm); await refresh(); flash('Homepage content saved.'); }}
+                  onClick={async () => { await saveSitePage(homeForm); await refresh(); flash('Homepage content & images saved.'); }}
                   className="px-5 py-2.5 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] cursor-pointer"
                 >
                   Save Homepage
                 </button>
               </div>
 
-              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-4">
-                <h2 className="text-lg font-bold text-[#30245D]">About Us Content</h2>
+              <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-5">
+                <div>
+                  <h2 className="text-lg font-bold text-[#30245D]">About Us Content & Images</h2>
+                  <p className="text-xs text-[#5C5470] mt-0.5">
+                    Update the About page text and choose dedicated photos for the banner and story section.
+                  </p>
+                </div>
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Page heading</label>
@@ -677,10 +772,30 @@ export function AdminDashboard({
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Supporting text</label>
                     <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.heroSubtitle} onChange={(e) => setAboutForm({ ...aboutForm, heroSubtitle: e.target.value })} />
                   </div>
+                  <ImagePickerField
+                    label="About Us Banner Image"
+                    description="Top photo beside the About SUNFLOWR heading · Best fit: 4:3 or 16:10 photo"
+                    value={aboutForm.heroImageUrl || ''}
+                    onChange={(url) => setAboutForm({ ...aboutForm, heroImageUrl: url })}
+                    mediaOptions={bundle.media}
+                    folder="media"
+                    onUploadedToLibrary={handleRegisterUploadedAsset}
+                    optional
+                  />
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Our Story</label>
                     <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.introBody} onChange={(e) => setAboutForm({ ...aboutForm, introBody: e.target.value })} />
                   </div>
+                  <ImagePickerField
+                    label="Our Story Photo"
+                    description="Optional wide photo placed right below the Our Story paragraph · Best fit: 16:9 landscape"
+                    value={aboutForm.whoWeAreImageUrl || ''}
+                    onChange={(url) => setAboutForm({ ...aboutForm, whoWeAreImageUrl: url })}
+                    mediaOptions={bundle.media}
+                    folder="media"
+                    onUploadedToLibrary={handleRegisterUploadedAsset}
+                    optional
+                  />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">Mission</label>
@@ -698,7 +813,7 @@ export function AdminDashboard({
                 </div>
                 <button
                   type="button"
-                  onClick={async () => { await saveSitePage(aboutForm); await refresh(); flash('About Us content saved.'); }}
+                  onClick={async () => { await saveSitePage(aboutForm); await refresh(); flash('About Us content & images saved.'); }}
                   className="px-5 py-2.5 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] cursor-pointer"
                 >
                   Save About Us
@@ -1218,6 +1333,22 @@ export function AdminDashboard({
           {/* MEDIA */}
           {!loading && bundle && tab === 'media' ? (
             <div className="space-y-6">
+              <div className="bg-[#F5F3FA] border border-[#E6E1F0] rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-[#30245D]">Want to change photos for a specific section?</p>
+                  <p className="text-xs text-[#5C5470] mt-0.5">
+                    Pick exact images for the Home Hero, Who We Are, What We Do (3 cards), Get Involved banner, and About Us page.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('pages')}
+                  className="px-4 py-2 text-xs font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Open Home, About & Images
+                </button>
+              </div>
+
               <div className="bg-white border border-[#E6E1F0] rounded-xl p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
@@ -1285,7 +1416,7 @@ export function AdminDashboard({
                       </div>
                       <button
                         type="button"
-                        onClick={async () => { await removeMediaAsset(m.id); await refresh(); flash('Media removed.'); }}
+                        onClick={async () => { await removeMediaAsset(m.id, m.url); await refresh(); flash('Media removed.'); }}
                         aria-label={`Remove ${m.title}`}
                         className="p-2 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
                       >
