@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut, type User } from 'firebase/auth';
 import {
   BookOpen,
@@ -159,6 +159,10 @@ export function AdminDashboard({
   const [settingsForm, setSettingsForm] = useState<SiteSettings | null>(null);
   const [homeForm, setHomeForm] = useState<SitePageContent | null>(null);
   const [aboutForm, setAboutForm] = useState<SitePageContent | null>(null);
+  const homeFormRef = useRef<SitePageContent | null>(null);
+  const aboutFormRef = useRef<SitePageContent | null>(null);
+  useEffect(() => { homeFormRef.current = homeForm; }, [homeForm]);
+  useEffect(() => { aboutFormRef.current = aboutForm; }, [aboutForm]);
   const [newMedia, setNewMedia] = useState({ title: '', url: '', altText: '', category: 'general' as MediaAsset['category'] });
   const [uploadingMediaFile, setUploadingMediaFile] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState('');
@@ -324,10 +328,73 @@ export function AdminDashboard({
       altText: string;
       category: MediaAsset['category'];
     }) => {
-      await addMediaAsset(asset);
-      await refresh();
+      const id = await addMediaAsset(asset);
+      // Append locally instead of calling refresh() so unsaved edits in Home/About/Partner/Modal forms are never wiped out
+      setBundle((prev) =>
+        prev
+          ? {
+              ...prev,
+              media: [{ id, ...asset, createdAt: new Date() }, ...prev.media],
+            }
+          : prev
+      );
     },
-    [refresh]
+    []
+  );
+
+  const applyHomeImageField = useCallback(
+    async (
+      field:
+        | 'heroImageUrl'
+        | 'whoWeAreImageUrl'
+        | 'whatWeDoImage1Url'
+        | 'whatWeDoImage2Url'
+        | 'whatWeDoImage3Url'
+        | 'ctaImageUrl',
+      url: string
+    ) => {
+      const base = homeFormRef.current;
+      if (!base) return;
+      const next: SitePageContent = { ...base, [field]: url };
+      homeFormRef.current = next;
+      setHomeForm(next);
+      try {
+        if (!isValidSafeUrl(url)) {
+          throw new Error('Image link must start with https://');
+        }
+        await saveSitePage(next);
+        onPublicDataChanged();
+        flash(url ? 'Image applied live to the Home page.' : 'Image cleared — default photo restored.');
+      } catch (err) {
+        console.error('Could not apply Home page image:', err);
+        flash(err instanceof Error ? err.message : 'Could not save image to Home page.');
+        throw err;
+      }
+    },
+    [onPublicDataChanged]
+  );
+
+  const applyAboutImageField = useCallback(
+    async (field: 'heroImageUrl' | 'whoWeAreImageUrl', url: string) => {
+      const base = aboutFormRef.current;
+      if (!base) return;
+      const next: SitePageContent = { ...base, [field]: url };
+      aboutFormRef.current = next;
+      setAboutForm(next);
+      try {
+        if (!isValidSafeUrl(url)) {
+          throw new Error('Image link must start with https://');
+        }
+        await saveSitePage(next);
+        onPublicDataChanged();
+        flash(url ? 'Image applied live to About Us.' : 'Image cleared — default photo restored.');
+      } catch (err) {
+        console.error('Could not apply About page image:', err);
+        flash(err instanceof Error ? err.message : 'Could not save image to About Us.');
+        throw err;
+      }
+    },
+    [onPublicDataChanged]
   );
 
   const handleAddAdmin = async () => {
@@ -654,9 +721,10 @@ export function AdminDashboard({
                   </div>
                   <ImagePickerField
                     label="1. Home Hero Banner Image"
-                    description="Large main photo on the right side of the Home page top banner · Best fit: 16:10 wide landscape"
+                    description="Large main photo on the right side of the Home page top banner · Best fit: 16:10 wide landscape (applies live right away)"
                     value={homeForm.heroImageUrl || ''}
-                    onChange={(url) => setHomeForm({ ...homeForm, heroImageUrl: url })}
+                    onChange={(url) => setHomeForm((prev) => (prev ? { ...prev, heroImageUrl: url } : prev))}
+                    onApplyImage={(url) => applyHomeImageField('heroImageUrl', url)}
                     mediaOptions={bundle.media}
                     folder="media"
                     onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -667,21 +735,22 @@ export function AdminDashboard({
                     <h3 className="text-sm font-bold text-[#30245D]">Who We Are Section</h3>
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">Who We Are heading</label>
-                      <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introHeading} onChange={(e) => setHomeForm({ ...homeForm, introHeading: e.target.value })} />
+                      <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introHeading} onChange={(e) => setHomeForm((prev) => (prev ? { ...prev, introHeading: e.target.value } : prev))} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">Who We Are description</label>
-                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introBody} onChange={(e) => setHomeForm({ ...homeForm, introBody: e.target.value })} />
+                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.introBody} onChange={(e) => setHomeForm((prev) => (prev ? { ...prev, introBody: e.target.value } : prev))} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">Short Mission line (shown under Who We Are)</label>
-                      <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.missionText} onChange={(e) => setHomeForm({ ...homeForm, missionText: e.target.value })} />
+                      <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.missionText} onChange={(e) => setHomeForm((prev) => (prev ? { ...prev, missionText: e.target.value } : prev))} />
                     </div>
                     <ImagePickerField
                       label="2. Who We Are Section Photo"
                       description="Editorial photo beside the Who We Are story · Best fit: 4:3 horizontal photo showing people, learning, or teamwork"
                       value={homeForm.whoWeAreImageUrl || ''}
-                      onChange={(url) => setHomeForm({ ...homeForm, whoWeAreImageUrl: url })}
+                      onChange={(url) => setHomeForm((prev) => (prev ? { ...prev, whoWeAreImageUrl: url } : prev))}
+                      onApplyImage={(url) => applyHomeImageField('whoWeAreImageUrl', url)}
                       mediaOptions={bundle.media}
                       folder="media"
                       onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -693,18 +762,19 @@ export function AdminDashboard({
                     <h3 className="text-sm font-bold text-[#30245D]">What We Do Section (3 Pillars)</h3>
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">What We Do heading</label>
-                      <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryHeading} onChange={(e) => setHomeForm({ ...homeForm, secondaryHeading: e.target.value })} />
+                      <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryHeading} onChange={(e) => setHomeForm((prev) => (prev ? { ...prev, secondaryHeading: e.target.value } : prev))} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">What We Do intro text</label>
-                      <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryBody} onChange={(e) => setHomeForm({ ...homeForm, secondaryBody: e.target.value })} />
+                      <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={homeForm.secondaryBody} onChange={(e) => setHomeForm((prev) => (prev ? { ...prev, secondaryBody: e.target.value } : prev))} />
                     </div>
                     <div className="grid grid-cols-1 gap-4">
                       <ImagePickerField
                         label="3. What We Do — 01 Learning & Discussions"
                         description="Card image for sessions, workshops, and peer discussions · Best fit: 16:10 landscape"
                         value={homeForm.whatWeDoImage1Url || ''}
-                        onChange={(url) => setHomeForm({ ...homeForm, whatWeDoImage1Url: url })}
+                        onChange={(url) => setHomeForm((prev) => (prev ? { ...prev, whatWeDoImage1Url: url } : prev))}
+                        onApplyImage={(url) => applyHomeImageField('whatWeDoImage1Url', url)}
                         mediaOptions={bundle.media}
                         folder="programs"
                         onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -714,7 +784,8 @@ export function AdminDashboard({
                         label="4. What We Do — 02 Volunteering & Impact"
                         description="Card image for teaching support, mentoring, and volunteering drives · Best fit: 16:10 landscape"
                         value={homeForm.whatWeDoImage2Url || ''}
-                        onChange={(url) => setHomeForm({ ...homeForm, whatWeDoImage2Url: url })}
+                        onChange={(url) => setHomeForm((prev) => (prev ? { ...prev, whatWeDoImage2Url: url } : prev))}
+                        onApplyImage={(url) => applyHomeImageField('whatWeDoImage2Url', url)}
                         mediaOptions={bundle.media}
                         folder="programs"
                         onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -724,7 +795,8 @@ export function AdminDashboard({
                         label="5. What We Do — 03 Communities & Circles"
                         description="Card image for Education, Chess, Reading, and Youth communities · Best fit: 16:10 landscape"
                         value={homeForm.whatWeDoImage3Url || ''}
-                        onChange={(url) => setHomeForm({ ...homeForm, whatWeDoImage3Url: url })}
+                        onChange={(url) => setHomeForm((prev) => (prev ? { ...prev, whatWeDoImage3Url: url } : prev))}
+                        onApplyImage={(url) => applyHomeImageField('whatWeDoImage3Url', url)}
                         mediaOptions={bundle.media}
                         folder="communities"
                         onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -738,7 +810,8 @@ export function AdminDashboard({
                       label="6. Bottom “Get Involved” Banner Photo"
                       description="Optional photo behind the bottom callout banner (darkened softly so white text stays easy to read)"
                       value={homeForm.ctaImageUrl || ''}
-                      onChange={(url) => setHomeForm({ ...homeForm, ctaImageUrl: url })}
+                      onChange={(url) => setHomeForm((prev) => (prev ? { ...prev, ctaImageUrl: url } : prev))}
+                      onApplyImage={(url) => applyHomeImageField('ctaImageUrl', url)}
                       mediaOptions={bundle.media}
                       folder="media"
                       onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -749,7 +822,16 @@ export function AdminDashboard({
 
                 <button
                   type="button"
-                  onClick={async () => { await saveSitePage(homeForm); await refresh(); flash('Homepage content & images saved.'); }}
+                  onClick={async () => {
+                    try {
+                      await saveSitePage(homeFormRef.current || homeForm);
+                      onPublicDataChanged();
+                      flash('Homepage content & images saved.');
+                    } catch (err) {
+                      console.error(err);
+                      flash('Could not save Homepage. Please check your connection and retry.');
+                    }
+                  }}
                   className="px-5 py-2.5 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] cursor-pointer"
                 >
                   Save Homepage
@@ -766,17 +848,18 @@ export function AdminDashboard({
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Page heading</label>
-                    <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.heroTitle} onChange={(e) => setAboutForm({ ...aboutForm, heroTitle: e.target.value })} />
+                    <input className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.heroTitle} onChange={(e) => setAboutForm((prev) => (prev ? { ...prev, heroTitle: e.target.value } : prev))} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Supporting text</label>
-                    <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.heroSubtitle} onChange={(e) => setAboutForm({ ...aboutForm, heroSubtitle: e.target.value })} />
+                    <textarea rows={2} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.heroSubtitle} onChange={(e) => setAboutForm((prev) => (prev ? { ...prev, heroSubtitle: e.target.value } : prev))} />
                   </div>
                   <ImagePickerField
                     label="About Us Banner Image"
                     description="Top photo beside the About SUNFLOWR heading · Best fit: 4:3 or 16:10 photo"
                     value={aboutForm.heroImageUrl || ''}
-                    onChange={(url) => setAboutForm({ ...aboutForm, heroImageUrl: url })}
+                    onChange={(url) => setAboutForm((prev) => (prev ? { ...prev, heroImageUrl: url } : prev))}
+                    onApplyImage={(url) => applyAboutImageField('heroImageUrl', url)}
                     mediaOptions={bundle.media}
                     folder="media"
                     onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -784,13 +867,14 @@ export function AdminDashboard({
                   />
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Our Story</label>
-                    <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.introBody} onChange={(e) => setAboutForm({ ...aboutForm, introBody: e.target.value })} />
+                    <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.introBody} onChange={(e) => setAboutForm((prev) => (prev ? { ...prev, introBody: e.target.value } : prev))} />
                   </div>
                   <ImagePickerField
                     label="Our Story Photo"
                     description="Optional wide photo placed right below the Our Story paragraph · Best fit: 16:9 landscape"
                     value={aboutForm.whoWeAreImageUrl || ''}
-                    onChange={(url) => setAboutForm({ ...aboutForm, whoWeAreImageUrl: url })}
+                    onChange={(url) => setAboutForm((prev) => (prev ? { ...prev, whoWeAreImageUrl: url } : prev))}
+                    onApplyImage={(url) => applyAboutImageField('whoWeAreImageUrl', url)}
                     mediaOptions={bundle.media}
                     folder="media"
                     onUploadedToLibrary={handleRegisterUploadedAsset}
@@ -799,21 +883,30 @@ export function AdminDashboard({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">Mission</label>
-                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.missionText} onChange={(e) => setAboutForm({ ...aboutForm, missionText: e.target.value })} />
+                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.missionText} onChange={(e) => setAboutForm((prev) => (prev ? { ...prev, missionText: e.target.value } : prev))} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#5C5470] mb-1">Vision</label>
-                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.visionText} onChange={(e) => setAboutForm({ ...aboutForm, visionText: e.target.value })} />
+                      <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.visionText} onChange={(e) => setAboutForm((prev) => (prev ? { ...prev, visionText: e.target.value } : prev))} />
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#5C5470] mb-1">Why Education?</label>
-                    <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.secondaryBody} onChange={(e) => setAboutForm({ ...aboutForm, secondaryBody: e.target.value })} />
+                    <textarea rows={3} className="w-full px-3 py-2 text-sm border border-[#E6E1F0] rounded-lg" value={aboutForm.secondaryBody} onChange={(e) => setAboutForm((prev) => (prev ? { ...prev, secondaryBody: e.target.value } : prev))} />
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={async () => { await saveSitePage(aboutForm); await refresh(); flash('About Us content & images saved.'); }}
+                  onClick={async () => {
+                    try {
+                      await saveSitePage(aboutFormRef.current || aboutForm);
+                      onPublicDataChanged();
+                      flash('About Us content & images saved.');
+                    } catch (err) {
+                      console.error(err);
+                      flash('Could not save About Us. Please check your connection and retry.');
+                    }
+                  }}
                   className="px-5 py-2.5 text-sm font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] cursor-pointer"
                 >
                   Save About Us
@@ -1822,7 +1915,7 @@ export function AdminDashboard({
                 <ImagePickerField
                   label="Partner logo"
                   value={partnerForm.logoUrl}
-                  onChange={(url) => setPartnerForm({ ...partnerForm, logoUrl: url })}
+                  onChange={(url) => setPartnerForm((prev) => ({ ...prev, logoUrl: url }))}
                   mediaOptions={bundle.media}
                   folder="partners"
                   maxDim={600}

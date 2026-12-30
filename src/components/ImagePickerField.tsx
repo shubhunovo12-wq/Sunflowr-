@@ -22,6 +22,7 @@ interface ImagePickerFieldProps {
   maxDim?: number;
   squarePreview?: boolean;
   optional?: boolean;
+  onApplyImage?: (nextUrl: string) => Promise<void> | void;
   onUploadedToLibrary?: (asset: {
     title: string;
     url: string;
@@ -48,11 +49,13 @@ export function ImagePickerField({
   maxDim,
   squarePreview = false,
   optional = false,
+  onApplyImage,
   onUploadedToLibrary,
 }: ImagePickerFieldProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadedSizeKb, setUploadedSizeKb] = useState<number | null>(null);
+  const [urlDraft, setUrlDraft] = useState('');
   const [error, setError] = useState('');
   const [showGallery, setShowGallery] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -66,6 +69,9 @@ export function ImagePickerField({
     try {
       const result = await uploadImageToStorage(file, folder, { maxDim });
       onChange(result.url);
+      if (onApplyImage) {
+        await onApplyImage(result.url);
+      }
       setUploadedSizeKb(Math.max(1, Math.round(result.sizeBytes / 1024)));
       if (onUploadedToLibrary) {
         try {
@@ -114,7 +120,9 @@ export function ImagePickerField({
             type="button"
             onClick={() => {
               setUploadedSizeKb(null);
+              setError('');
               onChange('');
+              if (onApplyImage) void onApplyImage('');
             }}
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 hover:underline shrink-0 cursor-pointer"
           >
@@ -220,16 +228,41 @@ export function ImagePickerField({
         {/* Optional HTTPS URL paste box */}
         {showUrlInput ? (
           <div className="mt-3 pt-3 border-t border-[#E6E1F0] space-y-1.5">
-            <input
-              type="text"
-              value={isValidMediaDocRef(value) ? '' : value}
-              onChange={(e) => {
-                setUploadedSizeKb(null);
-                onChange(normalizeImageUrl(e.target.value));
-              }}
-              placeholder="Paste an https:// image link or Google Drive share link..."
-              className="w-full px-3 py-2 text-xs bg-white border border-[#E6E1F0] rounded-lg text-[#201B2B] focus:border-[#30245D] outline-none"
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={urlDraft || (isValidMediaDocRef(value) ? '' : value)}
+                onChange={(e) => {
+                  const next = normalizeImageUrl(e.target.value);
+                  setUrlDraft(e.target.value);
+                  setUploadedSizeKb(null);
+                  setError('');
+                  onChange(next);
+                }}
+                placeholder="Paste an https:// image link or Google Drive share link..."
+                className="flex-1 px-3 py-2 text-xs bg-white border border-[#E6E1F0] rounded-lg text-[#201B2B] focus:border-[#30245D] outline-none"
+              />
+              {onApplyImage ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const normalized = normalizeImageUrl(urlDraft || (isValidMediaDocRef(value) ? '' : value));
+                    setError('');
+                    onChange(normalized);
+                    try {
+                      await onApplyImage(normalized);
+                      setUrlDraft('');
+                      setShowUrlInput(false);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Could not apply image link.');
+                    }
+                  }}
+                  className="px-3.5 py-2 text-xs font-semibold bg-[#30245D] text-white rounded-lg hover:bg-[#241A47] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Apply
+                </button>
+              ) : null}
+            </div>
             <p className="text-[11px] text-[#5C5470]">
               Google Drive share links (set to “Anyone with the link”) are converted automatically.
             </p>
@@ -252,7 +285,10 @@ export function ImagePickerField({
                       key={asset.id}
                       type="button"
                       onClick={() => {
+                        setUploadedSizeKb(null);
+                        setError('');
                         onChange(asset.url);
+                        if (onApplyImage) void onApplyImage(asset.url);
                         setShowGallery(false);
                       }}
                       title={asset.title}
