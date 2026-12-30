@@ -1,0 +1,512 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'shubhunovo12@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSafeUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' ||
+        val.matches('^https://[A-Za-z0-9.-]+(:[0-9]+)?(/.*)?$') ||
+        (val.matches('^/src/assets/images/[A-Za-z0-9_./-]+$') && !val.matches('.*\\.\\..*'))
+      );
+    }
+
+    function isWhatsAppUrl(val) {
+      return val is string && val.size() <= 400 && (
+        val == '' ||
+        val.matches('^https://chat\\.whatsapp\\.com/[A-Za-z0-9_-]{10,64}$')
+      );
+    }
+
+    // Validation Blueprints
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && isStr(data.email, 3, 200)
+        && isStr(data.displayName, 1, 120)
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['platformName', 'tagline', 'shortIntro', 'contactEmail', 'whatsappContact', 'locationLabel', 'instagramUrl', 'linkedinUrl', 'youtubeUrl', 'announcementText', 'updatedAt'])
+        && data.keys().hasOnly(['platformName', 'tagline', 'shortIntro', 'contactEmail', 'whatsappContact', 'locationLabel', 'instagramUrl', 'linkedinUrl', 'youtubeUrl', 'announcementText', 'updatedAt'])
+        && isStr(data.platformName, 1, 60)
+        && isStr(data.tagline, 0, 120)
+        && isStr(data.shortIntro, 0, 500)
+        && isStr(data.contactEmail, 0, 200)
+        && isStr(data.whatsappContact, 0, 200)
+        && isStr(data.locationLabel, 0, 160)
+        && isSafeUrl(data.instagramUrl, 400)
+        && isSafeUrl(data.linkedinUrl, 400)
+        && isSafeUrl(data.youtubeUrl, 400)
+        && isStr(data.announcementText, 0, 240)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSitePage(data) {
+      return data.keys().hasAll(['pageKey', 'heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'updatedAt'])
+        && data.keys().hasOnly(['pageKey', 'heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'updatedAt'])
+        && (data.pageKey == 'home' || data.pageKey == 'about')
+        && isStr(data.heroTitle, 0, 160)
+        && isStr(data.heroSubtitle, 0, 600)
+        && isStr(data.introHeading, 0, 160)
+        && isStr(data.introBody, 0, 2000)
+        && isStr(data.secondaryHeading, 0, 160)
+        && isStr(data.secondaryBody, 0, 2000)
+        && isStr(data.missionText, 0, 800)
+        && isStr(data.visionText, 0, 800)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunity(data) {
+      return data.keys().hasAll(['slug', 'name', 'shortDescription', 'introduction', 'purpose', 'whoShouldJoin', 'activities', 'announcements', 'participationInstructions', 'imageUrl', 'status', 'featured', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'name', 'shortDescription', 'introduction', 'purpose', 'whoShouldJoin', 'activities', 'announcements', 'participationInstructions', 'imageUrl', 'status', 'featured', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isStr(data.slug, 2, 80) && data.slug.matches('^[a-z0-9\\-]+$')
+        && isStr(data.name, 2, 120)
+        && isStr(data.shortDescription, 0, 320)
+        && isStr(data.introduction, 0, 2000)
+        && isStr(data.purpose, 0, 1000)
+        && isStr(data.whoShouldJoin, 0, 800)
+        && data.activities is list && data.activities.size() <= 10
+        && (data.activities.size() == 0 || data.activities[0] is string)
+        && isStr(data.announcements, 0, 1000)
+        && isStr(data.participationInstructions, 0, 1000)
+        && isSafeUrl(data.imageUrl, 600)
+        && (data.status == 'draft' || data.status == 'published' || data.status == 'archived')
+        && data.featured is bool
+        && data.sortOrder is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhatsAppGroup(data) {
+      return data.keys().hasAll(['communityId', 'name', 'description', 'intendedMembers', 'topics', 'rules', 'language', 'access', 'groupStatus', 'openInviteUrl', 'publishStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['communityId', 'name', 'description', 'intendedMembers', 'topics', 'rules', 'language', 'access', 'groupStatus', 'openInviteUrl', 'publishStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.communityId)
+        && isStr(data.name, 2, 120)
+        && isStr(data.description, 0, 600)
+        && isStr(data.intendedMembers, 0, 300)
+        && isStr(data.topics, 0, 400)
+        && isStr(data.rules, 0, 800)
+        && isStr(data.language, 0, 80)
+        && (data.access == 'open' || data.access == 'approval')
+        && (data.groupStatus == 'open' || data.groupStatus == 'full' || data.groupStatus == 'closed' || data.groupStatus == 'unavailable')
+        && isWhatsAppUrl(data.openInviteUrl)
+        && (data.access == 'open' || data.openInviteUrl == '')
+        && (data.publishStatus == 'draft' || data.publishStatus == 'published' || data.publishStatus == 'archived')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhatsAppGroupPrivate(data) {
+      return data.keys().hasAll(['groupId', 'privateInviteUrl', 'internalNotes', 'updatedAt'])
+        && data.keys().hasOnly(['groupId', 'privateInviteUrl', 'internalNotes', 'updatedAt'])
+        && isValidId(data.groupId)
+        && isWhatsAppUrl(data.privateInviteUrl)
+        && isStr(data.internalNotes, 0, 1000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgram(data) {
+      return data.keys().hasAll(['slug', 'kind', 'title', 'category', 'summary', 'description', 'speakerOrOrganiser', 'scheduleLabel', 'format', 'venueOrDetails', 'audience', 'relatedCommunityId', 'postSessionUpdates', 'imageUrl', 'status', 'featured', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'kind', 'title', 'category', 'summary', 'description', 'speakerOrOrganiser', 'scheduleLabel', 'format', 'venueOrDetails', 'audience', 'relatedCommunityId', 'postSessionUpdates', 'imageUrl', 'status', 'featured', 'createdAt', 'updatedAt'])
+        && isStr(data.slug, 2, 100) && data.slug.matches('^[a-z0-9\\-]+$')
+        && (data.kind == 'session' || data.kind == 'discussion' || data.kind == 'knowledge' || data.kind == 'volunteering' || data.kind == 'learning')
+        && isStr(data.title, 2, 140)
+        && isStr(data.category, 0, 80)
+        && isStr(data.summary, 0, 360)
+        && isStr(data.description, 0, 2500)
+        && isStr(data.speakerOrOrganiser, 0, 160)
+        && isStr(data.scheduleLabel, 0, 120)
+        && (data.format == 'Online' || data.format == 'Offline' || data.format == 'Hybrid' || data.format == 'Ongoing')
+        && isStr(data.venueOrDetails, 0, 240)
+        && isStr(data.audience, 0, 200)
+        && isStr(data.relatedCommunityId, 0, 128)
+        && isStr(data.postSessionUpdates, 0, 1500)
+        && isSafeUrl(data.imageUrl, 600)
+        && (data.status == 'draft' || data.status == 'published' || data.status == 'archived')
+        && data.featured is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['slug', 'title', 'category', 'shortDescription', 'fullDescription', 'purpose', 'schedule', 'dateLabel', 'timeLabel', 'format', 'venue', 'speaker', 'participationInfo', 'eventStatus', 'publishStatus', 'featured', 'relatedCommunityId', 'postUpdates', 'imageUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'title', 'category', 'shortDescription', 'fullDescription', 'purpose', 'schedule', 'dateLabel', 'timeLabel', 'format', 'venue', 'speaker', 'participationInfo', 'eventStatus', 'publishStatus', 'featured', 'relatedCommunityId', 'postUpdates', 'imageUrl', 'createdAt', 'updatedAt'])
+        && isStr(data.slug, 2, 100) && data.slug.matches('^[a-z0-9\\-]+$')
+        && isStr(data.title, 2, 140)
+        && isStr(data.category, 0, 80)
+        && isStr(data.shortDescription, 0, 360)
+        && isStr(data.fullDescription, 0, 2500)
+        && isStr(data.purpose, 0, 1000)
+        && isStr(data.schedule, 0, 600)
+        && isStr(data.dateLabel, 0, 80)
+        && isStr(data.timeLabel, 0, 80)
+        && (data.format == 'Online' || data.format == 'Offline' || data.format == 'Hybrid')
+        && isStr(data.venue, 0, 240)
+        && isStr(data.speaker, 0, 160)
+        && isStr(data.participationInfo, 0, 600)
+        && (data.eventStatus == 'upcoming' || data.eventStatus == 'registration_open' || data.eventStatus == 'registration_closed' || data.eventStatus == 'completed' || data.eventStatus == 'cancelled')
+        && (data.publishStatus == 'draft' || data.publishStatus == 'published' || data.publishStatus == 'archived')
+        && data.featured is bool
+        && isStr(data.relatedCommunityId, 0, 128)
+        && isStr(data.postUpdates, 0, 1500)
+        && isSafeUrl(data.imageUrl, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['fullName', 'email', 'phone', 'enquiryType', 'subject', 'message', 'relatedType', 'relatedId', 'relatedTitle', 'status', 'internalNotes', 'followUpAction', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fullName', 'email', 'phone', 'enquiryType', 'subject', 'message', 'relatedType', 'relatedId', 'relatedTitle', 'status', 'internalNotes', 'followUpAction', 'createdAt', 'updatedAt'])
+        && isStr(data.fullName, 2, 120)
+        && data.email is string && data.email.size() <= 200
+        && (data.email == '' || data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'))
+        && data.phone is string && data.phone.size() <= 40
+        && (data.email != '' || data.phone.size() >= 7)
+        && data.enquiryType in [
+          'General enquiry',
+          'Education volunteering',
+          'Educational session',
+          'Community participation',
+          'WhatsApp group access',
+          'Knowledge-sharing contribution',
+          'Educational collaboration',
+          'Event participation',
+          'Organising an event'
+        ]
+        && isStr(data.subject, 2, 160)
+        && isStr(data.message, 0, 2500)
+        && (data.relatedType == 'none' || data.relatedType == 'community' || data.relatedType == 'whatsapp_group' || data.relatedType == 'program' || data.relatedType == 'event')
+        && isStr(data.relatedId, 0, 128)
+        && isStr(data.relatedTitle, 0, 160)
+        && data.status in ['new', 'reviewing', 'contacted', 'approved', 'declined', 'resolved', 'spam']
+        && isStr(data.internalNotes, 0, 2000)
+        && isStr(data.followUpAction, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['title', 'url', 'altText', 'category', 'createdAt'])
+        && data.keys().hasOnly(['title', 'url', 'altText', 'category', 'createdAt'])
+        && isStr(data.title, 2, 120)
+        && isStr(data.url, 1, 600) && isSafeUrl(data.url, 600)
+        && isStr(data.altText, 0, 240)
+        && data.category in ['hero', 'about', 'community', 'program', 'event', 'general']
+        && data.createdAt is timestamp;
+    }
+
+    // Administrators collection
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isValidAdminUser(incoming()) && isAdmin() && incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid && existing().email != 'shubhunovo12@gmail.com';
+    }
+
+    // Public site settings (admin-only write)
+    match /siteSettings/{settingId} {
+      allow get: if settingId == 'main' || (isValidId(settingId) && isAdmin());
+      allow list: if false;
+      allow create: if settingId == 'main' && isValidSiteSettings(incoming()) && isAdmin() && incoming().updatedAt == request.time;
+      allow update: if settingId == 'main' && isValidSiteSettings(incoming()) && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['platformName', 'tagline', 'shortIntro', 'contactEmail', 'whatsappContact', 'locationLabel', 'instagramUrl', 'linkedinUrl', 'youtubeUrl', 'announcementText', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Editable page content (Home, About)
+    match /sitePages/{pageId} {
+      allow get: if pageId == 'home' || pageId == 'about' || (isValidId(pageId) && isAdmin());
+      allow list: if false;
+      allow create: if (pageId == 'home' || pageId == 'about') && isValidSitePage(incoming()) && isAdmin() && incoming().pageKey == pageId && incoming().updatedAt == request.time;
+      allow update: if (pageId == 'home' || pageId == 'about') && isValidSitePage(incoming()) && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['heroTitle', 'heroSubtitle', 'introHeading', 'introBody', 'secondaryHeading', 'secondaryBody', 'missionText', 'visionText', 'updatedAt'])
+        && incoming().pageKey == existing().pageKey
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Communities
+    match /communities/{communityId} {
+      allow get: if isValidId(communityId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(communityId) && isValidCommunity(incoming()) && isAdmin()
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(communityId) && isValidCommunity(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'name', 'shortDescription', 'introduction', 'purpose', 'whoShouldJoin', 'activities', 'announcements', 'participationInstructions', 'imageUrl', 'status', 'featured', 'sortOrder', 'updatedAt']);
+      allow delete: if isValidId(communityId) && isAdmin();
+    }
+
+    // Public WhatsApp groups (private invite URLs strictly excluded)
+    match /whatsappGroups/{groupId} {
+      allow get: if isValidId(groupId) && (existing().publishStatus == 'published' || isAdmin());
+      allow list: if resource.data.publishStatus == 'published' || isAdmin();
+      allow create: if isValidId(groupId) && isValidWhatsAppGroup(incoming()) && isAdmin()
+        && exists(/databases/$(database)/documents/communities/$(incoming().communityId))
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId) && isValidWhatsAppGroup(incoming()) && isAdmin()
+        && exists(/databases/$(database)/documents/communities/$(incoming().communityId))
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['communityId', 'name', 'description', 'intendedMembers', 'topics', 'rules', 'language', 'access', 'groupStatus', 'openInviteUrl', 'publishStatus', 'updatedAt']);
+      allow delete: if isValidId(groupId) && isAdmin();
+    }
+
+    // Strictly admin-only private WhatsApp invitation links
+    match /whatsappGroupPrivate/{groupId} {
+      allow get: if isValidId(groupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(groupId) && isValidWhatsAppGroupPrivate(incoming()) && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId) && isValidWhatsAppGroupPrivate(incoming()) && isAdmin()
+        && incoming().groupId == existing().groupId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['privateInviteUrl', 'internalNotes', 'updatedAt']);
+      allow delete: if isValidId(groupId) && isAdmin();
+    }
+
+    // Education & Volunteering Programs
+    match /programs/{programId} {
+      allow get: if isValidId(programId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(programId) && isValidProgram(incoming()) && isAdmin()
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(programId) && isValidProgram(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'kind', 'title', 'category', 'summary', 'description', 'speakerOrOrganiser', 'scheduleLabel', 'format', 'venueOrDetails', 'audience', 'relatedCommunityId', 'postSessionUpdates', 'imageUrl', 'status', 'featured', 'updatedAt']);
+      allow delete: if isValidId(programId) && isAdmin();
+    }
+
+    // Events & Activities
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (existing().publishStatus == 'published' || isAdmin());
+      allow list: if resource.data.publishStatus == 'published' || isAdmin();
+      allow create: if isValidId(eventId) && isValidEvent(incoming()) && isAdmin()
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) && isValidEvent(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'category', 'shortDescription', 'fullDescription', 'purpose', 'schedule', 'dateLabel', 'timeLabel', 'format', 'venue', 'speaker', 'participationInfo', 'eventStatus', 'publishStatus', 'featured', 'relatedCommunityId', 'postUpdates', 'imageUrl', 'updatedAt']);
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Enquiries & Participation Requests (write-only for public, admin-only read/manage)
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().internalNotes == ''
+        && incoming().followUpAction == ''
+        && ((incoming().relatedType == 'none' && incoming().relatedId == '') || isValidId(incoming().relatedId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId) && isValidEnquiry(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'followUpAction', 'updatedAt']);
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    // Media Assets
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create: if isValidId(mediaId) && isValidMediaAsset(incoming()) && isAdmin()
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(mediaId) && isValidMediaAsset(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'url', 'altText', 'category']);
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    // --- Living Community Hub: Moderated Sunflowr Table Notes ---
+    function isValidTableNote(data) {
+      return data.keys().hasAll(['authorName', 'category', 'message', 'communityId', 'status', 'featured', 'inspiringCount', 'helpfulCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorName', 'category', 'message', 'communityId', 'status', 'featured', 'inspiringCount', 'helpfulCount', 'createdAt', 'updatedAt'])
+        && isStr(data.authorName, 2, 60)
+        && data.category in ['book', 'question', 'win', 'goal', 'idea', 'skill']
+        && isStr(data.message, 6, 600)
+        && isStr(data.communityId, 0, 128)
+        && (data.communityId == '' || isValidId(data.communityId))
+        && data.status in ['pending', 'approved', 'hidden']
+        && data.featured is bool
+        && data.inspiringCount is int && data.inspiringCount >= 0 && data.inspiringCount <= 50000
+        && data.helpfulCount is int && data.helpfulCount >= 0 && data.helpfulCount <= 50000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /tableNotes/{noteId} {
+      allow get: if isValidId(noteId) && (existing().status == 'approved' || isAdmin());
+      allow list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isValidId(noteId) && isValidTableNote(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().status == 'pending'
+            && incoming().featured == false
+            && incoming().inspiringCount == 0
+            && incoming().helpfulCount == 0
+          )
+        );
+      allow update: if isValidId(noteId) && isValidTableNote(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'category', 'message', 'communityId', 'status', 'featured', 'updatedAt']))
+          || (
+            existing().status == 'approved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['inspiringCount', 'helpfulCount', 'updatedAt'])
+            && (
+              (incoming().inspiringCount == existing().inspiringCount + 1 && incoming().helpfulCount == existing().helpfulCount)
+              || (incoming().helpfulCount == existing().helpfulCount + 1 && incoming().inspiringCount == existing().inspiringCount)
+            )
+          )
+        );
+      allow delete: if isValidId(noteId) && isAdmin();
+    }
+
+    // --- Living Community Hub: Raise Your Hand Circle Proposals ---
+    function isValidCircleProposal(data) {
+      return data.keys().hasAll(['title', 'category', 'description', 'format', 'durationLabel', 'proposedBy', 'communityId', 'targetHands', 'handCount', 'status', 'featured', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'description', 'format', 'durationLabel', 'proposedBy', 'communityId', 'targetHands', 'handCount', 'status', 'featured', 'createdAt', 'updatedAt'])
+        && isStr(data.title, 4, 120)
+        && isStr(data.category, 2, 60)
+        && isStr(data.description, 10, 600)
+        && data.format in ['Online', 'Offline', 'Hybrid']
+        && data.durationLabel in ['30 min', '45 min', '60 min']
+        && isStr(data.proposedBy, 2, 60)
+        && isStr(data.communityId, 0, 128)
+        && (data.communityId == '' || isValidId(data.communityId))
+        && data.targetHands is int && data.targetHands >= 3 && data.targetHands <= 100
+        && data.handCount is int && data.handCount >= 0 && data.handCount <= 5000
+        && data.status in ['pending', 'open', 'ready', 'live', 'archived']
+        && data.featured is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /circleProposals/{proposalId} {
+      allow get: if isValidId(proposalId) && (existing().status in ['open', 'ready', 'live'] || isAdmin());
+      allow list: if resource.data.status in ['open', 'ready', 'live'] || isAdmin();
+      allow create: if isValidId(proposalId) && isValidCircleProposal(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().status == 'pending'
+            && incoming().featured == false
+            && incoming().handCount == 1
+          )
+        );
+      allow update: if isValidId(proposalId) && isValidCircleProposal(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'format', 'durationLabel', 'proposedBy', 'communityId', 'targetHands', 'status', 'featured', 'updatedAt']))
+          || (
+            existing().status in ['open', 'ready']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['handCount', 'updatedAt'])
+            && incoming().handCount == existing().handCount + 1
+          )
+        );
+      allow delete: if isValidId(proposalId) && isAdmin();
+    }
+
+    // --- Home Page Partners (NGOs, Communities, College Groups, Institutions) ---
+    function isValidPartner(data) {
+      return data.keys().hasAll(['name', 'category', 'description', 'location', 'logoUrl', 'websiteUrl', 'status', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'description', 'location', 'logoUrl', 'websiteUrl', 'status', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isStr(data.name, 2, 120)
+        && data.category in ['ngo', 'community', 'college_group', 'institution']
+        && isStr(data.description, 0, 280)
+        && isStr(data.location, 0, 100)
+        && isSafeUrl(data.logoUrl, 600)
+        && isSafeUrl(data.websiteUrl, 400)
+        && (data.status == 'draft' || data.status == 'published' || data.status == 'archived')
+        && data.sortOrder is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(partnerId) && isValidPartner(incoming()) && isAdmin()
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(partnerId) && isValidPartner(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'location', 'logoUrl', 'websiteUrl', 'status', 'sortOrder', 'updatedAt']);
+      allow delete: if isValidId(partnerId) && isAdmin();
+    }
+
+    // --- Email-Only Newsletter Subscribers (write-only for public, admin-only read/manage) ---
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['email', 'status', 'createdAt'])
+        && data.keys().hasOnly(['email', 'status', 'createdAt'])
+        && isStr(data.email, 5, 200) && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.status in ['active', 'unsubscribed', 'spam']
+        && data.createdAt is timestamp;
+    }
+
+    match /newsletterSubscribers/{subId} {
+      allow get: if isValidId(subId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subId) && isValidNewsletterSubscriber(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(subId) && isValidNewsletterSubscriber(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+  }
+}

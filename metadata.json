@@ -1,0 +1,6 @@
+{
+  "name": "SUNFLOWR",
+  "description": "Independent education and social-impact platform connecting learners, educators, volunteers, and communities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

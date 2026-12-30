@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator record controlling dashboard access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global SUNFLOWR branding, contact details, and social links.",
+      "type": "object",
+      "properties": {
+        "platformName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 120 },
+        "shortIntro": { "type": "string", "maxLength": 500 },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "whatsappContact": { "type": "string", "maxLength": 200 },
+        "locationLabel": { "type": "string", "maxLength": 160 },
+        "instagramUrl": { "type": "string", "maxLength": 400 },
+        "linkedinUrl": { "type": "string", "maxLength": 400 },
+        "youtubeUrl": { "type": "string", "maxLength": 400 },
+        "announcementText": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platformName", "tagline", "shortIntro", "contactEmail", "whatsappContact", "locationLabel", "instagramUrl", "linkedinUrl", "youtubeUrl", "announcementText", "updatedAt"]
+    },
+    "SitePage": {
+      "title": "SitePage",
+      "description": "Editable copy blocks for Home and About Us pages.",
+      "type": "object",
+      "properties": {
+        "pageKey": { "type": "string", "enum": ["home", "about"] },
+        "heroTitle": { "type": "string", "maxLength": 160 },
+        "heroSubtitle": { "type": "string", "maxLength": 600 },
+        "introHeading": { "type": "string", "maxLength": 160 },
+        "introBody": { "type": "string", "maxLength": 2000 },
+        "secondaryHeading": { "type": "string", "maxLength": 160 },
+        "secondaryBody": { "type": "string", "maxLength": 2000 },
+        "missionText": { "type": "string", "maxLength": 800 },
+        "visionText": { "type": "string", "maxLength": 800 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pageKey", "heroTitle", "heroSubtitle", "introHeading", "introBody", "secondaryHeading", "secondaryBody", "missionText", "visionText", "updatedAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "A SUNFLOWR community hosting one or more WhatsApp groups.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "shortDescription": { "type": "string", "maxLength": 320 },
+        "introduction": { "type": "string", "maxLength": 2000 },
+        "purpose": { "type": "string", "maxLength": 1000 },
+        "whoShouldJoin": { "type": "string", "maxLength": 800 },
+        "activities": { "type": "array", "description": "Up to 10 main activities" },
+        "announcements": { "type": "string", "maxLength": 1000 },
+        "participationInstructions": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "featured": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "shortDescription", "introduction", "purpose", "whoShouldJoin", "activities", "announcements", "participationInstructions", "imageUrl", "status", "featured", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "WhatsAppGroup": {
+      "title": "WhatsAppGroup",
+      "description": "Publicly discoverable WhatsApp group belonging to a parent community. Private invite links are never stored here.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "intendedMembers": { "type": "string", "maxLength": 300 },
+        "topics": { "type": "string", "maxLength": 400 },
+        "rules": { "type": "string", "maxLength": 800 },
+        "language": { "type": "string", "maxLength": 80 },
+        "access": { "type": "string", "enum": ["open", "approval"] },
+        "groupStatus": { "type": "string", "enum": ["open", "full", "closed", "unavailable"] },
+        "openInviteUrl": { "type": "string", "maxLength": 400 },
+        "publishStatus": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "name", "description", "intendedMembers", "topics", "rules", "language", "access", "groupStatus", "openInviteUrl", "publishStatus", "createdAt", "updatedAt"]
+    },
+    "WhatsAppGroupPrivate": {
+      "title": "WhatsAppGroupPrivate",
+      "description": "Admin-only private invitation link and internal notes for approval-required WhatsApp groups.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "privateInviteUrl": { "type": "string", "maxLength": 400 },
+        "internalNotes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "privateInviteUrl", "internalNotes", "updatedAt"]
+    },
+    "Program": {
+      "title": "Program",
+      "description": "Education & Volunteering activities including sessions, discussions, knowledge sharing, volunteering, and learning experiences.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "kind": { "type": "string", "enum": ["session", "discussion", "knowledge", "volunteering", "learning"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 360 },
+        "description": { "type": "string", "maxLength": 2500 },
+        "speakerOrOrganiser": { "type": "string", "maxLength": 160 },
+        "scheduleLabel": { "type": "string", "maxLength": 120 },
+        "format": { "type": "string", "enum": ["Online", "Offline", "Hybrid", "Ongoing"] },
+        "venueOrDetails": { "type": "string", "maxLength": 240 },
+        "audience": { "type": "string", "maxLength": 200 },
+        "relatedCommunityId": { "type": "string", "maxLength": 128 },
+        "postSessionUpdates": { "type": "string", "maxLength": 1500 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "kind", "title", "category", "summary", "description", "speakerOrOrganiser", "scheduleLabel", "format", "venueOrDetails", "audience", "relatedCommunityId", "postSessionUpdates", "imageUrl", "status", "featured", "createdAt", "updatedAt"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Organized SUNFLOWR events and activities displayed across Home and Events pages.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 80 },
+        "shortDescription": { "type": "string", "maxLength": 360 },
+        "fullDescription": { "type": "string", "maxLength": 2500 },
+        "purpose": { "type": "string", "maxLength": 1000 },
+        "schedule": { "type": "string", "maxLength": 600 },
+        "dateLabel": { "type": "string", "maxLength": 80 },
+        "timeLabel": { "type": "string", "maxLength": 80 },
+        "format": { "type": "string", "enum": ["Online", "Offline", "Hybrid"] },
+        "venue": { "type": "string", "maxLength": 240 },
+        "speaker": { "type": "string", "maxLength": 160 },
+        "participationInfo": { "type": "string", "maxLength": 600 },
+        "eventStatus": { "type": "string", "enum": ["upcoming", "registration_open", "registration_closed", "completed", "cancelled"] },
+        "publishStatus": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "featured": { "type": "boolean" },
+        "relatedCommunityId": { "type": "string", "maxLength": 128 },
+        "postUpdates": { "type": "string", "maxLength": 1500 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "category", "shortDescription", "fullDescription", "purpose", "schedule", "dateLabel", "timeLabel", "format", "venue", "speaker", "participationInfo", "eventStatus", "publishStatus", "featured", "relatedCommunityId", "postUpdates", "imageUrl", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Public enquiry, participation request, WhatsApp group access request, or knowledge-sharing proposal. Readable and editable strictly by admins.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "enquiryType": {
+          "type": "string",
+          "enum": [
+            "General enquiry",
+            "Education volunteering",
+            "Educational session",
+            "Community participation",
+            "WhatsApp group access",
+            "Knowledge-sharing contribution",
+            "Educational collaboration",
+            "Event participation",
+            "Organising an event"
+          ]
+        },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 2500 },
+        "relatedType": { "type": "string", "enum": ["none", "community", "whatsapp_group", "program", "event"] },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "relatedTitle": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["new", "reviewing", "contacted", "approved", "declined", "resolved", "spam"] },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "followUpAction": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "phone", "enquiryType", "subject", "message", "relatedType", "relatedId", "relatedTitle", "status", "internalNotes", "followUpAction", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Curated image asset reference managed by administrators.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "altText": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "enum": ["hero", "about", "community", "program", "event", "general"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "url", "altText", "category", "createdAt"]
+    },
+    "Partner": {
+      "title": "Partner",
+      "description": "Collaborating NGO, community, college group, or institution showcased on the Home page.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["ngo", "community", "college_group", "institution"] },
+        "description": { "type": "string", "maxLength": 280 },
+        "location": { "type": "string", "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 600 },
+        "websiteUrl": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "description", "location", "logoUrl", "websiteUrl", "status", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Email-only newsletter subscription (write-only for public, admin-only read and manage).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["active", "unsubscribed", "spam"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator role verification records."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site configuration document ('main')."
+    },
+    "/sitePages/{pageId}": {
+      "schema": { "$ref": "#/entities/SitePage" },
+      "description": "Editable Home and About page content documents."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "SUNFLOWR community directory entries."
+    },
+    "/whatsappGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/WhatsAppGroup" },
+      "description": "Public WhatsApp group cards linked to communities."
+    },
+    "/whatsappGroupPrivate/{groupId}": {
+      "schema": { "$ref": "#/entities/WhatsAppGroupPrivate" },
+      "description": "Private admin-only WhatsApp invite links and notes."
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/Program" },
+      "description": "Education & Volunteering sessions, discussions, knowledge contributions, volunteering, and learning activities."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "SUNFLOWR events and activities."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Visitor enquiries and participation requests (write-only for public, full access for admin)."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Admin-managed image references."
+    },
+    "/partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/Partner" },
+      "description": "Admin-managed NGO, community, college group, and institution partners displayed on the Home page only."
+    },
+    "/newsletterSubscribers/{subId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Email-only newsletter subscribers (write-only for public, admin-only read/export/manage)."
+    }
+  }
+}
