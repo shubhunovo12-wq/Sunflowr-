@@ -458,5 +458,39 @@ export interface NewsletterSubscriber {
   createdAt?: unknown;
 }
 
+// --- PRASHNA – The Annual Dialogue (strictly 4 official programme areas, 2 formats) ---
 
+export type PrashnaArea =
+  | 'Dialogues & Discussions'
+  | 'Workshops'
+  | 'Q&A Sessions'
+  | 'Exhibitions';
 
+export const PRASHNA_AREAS: PrashnaArea[] = [
+  'Dialogues & Discussions',
+  'Workshops',
+  'Q&A Sessions',
+  'Exhibitions',
+];
+
+export type PrashnaFormat = 'Annual Dialogue' | 'Campus Dialogue';
+
+export const PRASHNA_FORMATS: PrashnaFormat[] = [
+  'Annual Dialogue',
+  'Campus Dialogue',
+];
+
+export type PrashnaPostStatus = 'pending' | 'published' | 'archived';
+
+export interface PrashnaPost {
+  id: string;
+  title: string;
+  message: string;
+  area: PrashnaArea;
+  format: PrashnaFormat;
+  authorName: string;
+  authorRole: string;
+  status: PrashnaPostStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}

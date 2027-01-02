@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { ArrowRight, Hand, PenLine } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { ArrowRight, CalendarDays, Hand, MapPin, PenLine } from 'lucide-react';
 import { AudiencePathwaysSection } from '../components/AudiencePathwaysSection';
+import { GrowingCards } from '../components/GrowingCards';
 import { HighlightsStrip } from '../components/HighlightsStrip';
 import { PartnersSection } from '../components/PartnersSection';
+import { QuickActionModal } from '../components/QuickActionModal';
 import { Reveal } from '../components/Reveal';
 import { SafeImage } from '../components/SafeImage';
 import { MEDIA_ASSETS } from '../data/starterContent';
@@ -47,6 +50,15 @@ export function HomePage({
 }: HomePageProps) {
   const { navigate } = useRouter();
   const [showcaseTab, setShowcaseTab] = useState<'events' | 'sessions'>('events');
+  const [registerEvent, setRegisterEvent] = useState<SunflowrEvent | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const heroBgY = useTransform(scrollYProgress, [0, 1], ['0%', '14%']);
+  const heroBgScale = useTransform(scrollYProgress, [0, 1], [1.02, 1.1]);
   const displayArticles = articles.slice(0, 3);
 
   const featuredPrograms = programs.filter((p) => p.featured).slice(0, 3);
@@ -68,67 +80,96 @@ export function HomePage({
 
   return (
     <div>
-      {/* 1. Compact Luminous Hero */}
-      <section className="hero-atmosphere text-white overflow-hidden">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 sm:py-14 lg:py-18">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 lg:gap-12 items-center">
-            <div className="lg:col-span-6">
-              <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#F4C542] mb-3.5">
-                Connect. Grow. Create Change.
-              </p>
-              <h1
-                className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-white leading-[1.06] tracking-tight"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                {homeContent.heroTitle === 'A little connection can create a bigger change.' ? (
-                  <>
-                    A little connection can create a{' '}
-                    <span className="text-[#F4C542]">bigger change.</span>
-                  </>
-                ) : (
-                  homeContent.heroTitle
-                )}
-              </h1>
-              <p className="mt-4 text-base text-white/85 leading-relaxed max-w-xl">
-                {homeContent.heroSubtitle}
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('/communities')}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] shadow-lg shadow-black/15 transition-all hover:-translate-y-0.5 cursor-pointer min-h-[44px]"
-                >
-                  Explore Communities
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/contact?type=General+enquiry')}
-                  className="inline-flex items-center justify-center px-6 py-3 text-sm font-semibold bg-white/10 border border-white/30 text-white rounded-lg hover:bg-white/20 transition-colors cursor-pointer min-h-[44px]"
-                >
-                  Get Involved
-                </button>
-              </div>
-              <p className="mt-6 text-xs font-medium text-white/70 tabular-nums">
-                {communities.length} communities · {groups.length} WhatsApp groups ·{' '}
-                {upcomingEvents.length} upcoming events
-              </p>
-            </div>
+      {/* 1. Full-Bleed Low-Key Hero with Depth of Field */}
+      <section
+        ref={heroRef}
+        className="relative w-full min-h-[72vh] sm:min-h-[76vh] lg:min-h-[82vh] flex items-end sm:items-center overflow-hidden bg-[#0E0A1D] text-white"
+      >
+        {/* Full-bleed background photograph with subtle scroll parallax depth */}
+        <motion.div
+          aria-hidden="true"
+          style={prefersReducedMotion ? undefined : { y: heroBgY, scale: heroBgScale }}
+          className="absolute inset-0 will-change-transform"
+        >
+          <SafeImage
+            src={homeContent.heroImageUrl || MEDIA_ASSETS.hero}
+            alt="Students, educators, and volunteers gathered in a warm low-key evening learning circle"
+            className="w-full h-full object-cover object-[70%_35%] brightness-[0.9] contrast-[1.08] saturate-[1.04]"
+            priority
+          />
+        </motion.div>
 
-            <div className="lg:col-span-6">
-              <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl shadow-black/35 aspect-[16/10] ring-1 ring-white/15">
-                <SafeImage
-                  src={homeContent.heroImageUrl || MEDIA_ASSETS.hero}
-                  alt="Students, educators, and volunteers engaged in a sunlit learning discussion"
-                  className="w-full h-full"
-                  priority
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#201B2B]/55 via-transparent to-transparent"
-                />
-              </div>
+        {/* Low-key directional chiaroscuro scrim (deep shadow left for crisp copy, open amber glow right) */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#0B0816]/96 via-[#120D24]/78 to-[#120D24]/18"
+        />
+
+        {/* Top & bottom cinema vignette for vertical grounding */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-[#0B0816]/68 via-transparent to-[#0B0816]/88"
+        />
+
+        {/* Radial low-key optical vignette */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 hero-lowkey-vignette pointer-events-none"
+        />
+
+        {/* Subtle out-of-focus depth-of-field bokeh layers */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 right-[10%] w-[360px] h-[360px] rounded-full dof-bokeh-amber blur-3xl opacity-55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-16 w-[380px] h-[380px] rounded-full dof-bokeh-indigo blur-3xl opacity-65"
+        />
+
+        {/* Foreground hero typography & actions */}
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-6 lg:px-8 pt-24 pb-14 sm:py-20 lg:py-24">
+          <div className="max-w-2xl">
+            <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#F4C542] mb-4">
+              Connect. Grow. Create Change.
+            </p>
+            <h1
+              className="text-4xl sm:text-5xl lg:text-[58px] font-extrabold text-white leading-[1.05] tracking-tight text-balance"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {homeContent.heroTitle === 'A little connection can create a bigger change.' ? (
+                <>
+                  A little connection can create a{' '}
+                  <span className="text-[#F4C542]">bigger change.</span>
+                </>
+              ) : (
+                homeContent.heroTitle
+              )}
+            </h1>
+            <p className="mt-5 text-base sm:text-lg text-white/85 leading-relaxed max-w-xl">
+              {homeContent.heroSubtitle}
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => navigate('/communities')}
+                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold bg-[#F4C542] text-[#201B2B] rounded-lg hover:bg-[#E5B42E] shadow-xl shadow-black/35 transition-all hover:-translate-y-0.5 cursor-pointer min-h-[44px]"
+              >
+                Explore Communities
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/contact?type=General+enquiry')}
+                className="inline-flex items-center justify-center px-6 py-3 text-sm font-semibold bg-white/10 backdrop-blur-xs border border-white/25 text-white rounded-lg hover:bg-white/20 transition-colors cursor-pointer min-h-[44px]"
+              >
+                Get Involved
+              </button>
             </div>
+            <p className="mt-8 text-xs font-medium text-white/75 tabular-nums tracking-wide">
+              {communities.length} communities · {groups.length} WhatsApp groups ·{' '}
+              {upcomingEvents.length} upcoming events
+            </p>
           </div>
         </div>
       </section>
@@ -211,8 +252,8 @@ export function HomePage({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {[
+              <GrowingCards
+                items={[
                   {
                     index: '01',
                     title: 'Learning & Discussions',
@@ -243,44 +284,20 @@ export function HomePage({
                     cta: 'Browse communities',
                     path: '/communities',
                   },
-                ].map((pillar) => (
-                  <article
-                    key={pillar.index}
-                    onClick={() => navigate(pillar.path)}
-                    className="flex flex-col border border-[#E6E1F0] rounded-2xl overflow-hidden bg-white cursor-pointer card-lift group"
-                  >
-                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#F5F3FA]">
-                      <SafeImage
-                        src={pillar.image}
-                        alt={pillar.alt}
-                        className="w-full h-full group-hover:scale-105 transition-transform duration-500"
-                      />
-                    </div>
-                    <div className="p-5 flex flex-col flex-1">
-                      <p className="text-xs font-medium text-[#5C5470] tabular-nums">
-                        {pillar.index}
-                      </p>
-                      <h3 className="mt-1 text-lg font-bold text-[#30245D] leading-snug">
-                        {pillar.title}
-                      </h3>
-                      <p className="mt-2 text-sm text-[#5C5470] leading-relaxed flex-1">
-                        {pillar.description}
-                      </p>
-                      <span className="mt-4 pt-3 border-t border-[#F5F3FA] inline-flex items-center gap-1.5 text-xs font-semibold text-[#30245D]">
-                        {pillar.cta}
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                ]}
+              />
             </div>
           </Reveal>
         </div>
       </section>
 
-      {/* 4. Communities + Quick Interactive Hub Links */}
-      <section className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
+      {/* 4. Partners & Collaborators (Home Page Only — above Discover Communities) */}
+      <Reveal>
+        <PartnersSection partners={partners} />
+      </Reveal>
+
+      {/* 5. Communities + Quick Interactive Hub Links */}
+      <section className="bg-white border-b border-[#E6E1F0]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 lg:py-16">
           <Reveal>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
@@ -352,8 +369,8 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 4. Upcoming Events & Featured Sessions (Tabbed) */}
-      <section className="bg-white border-b border-[#E6E1F0]">
+      {/* 6. Upcoming Events & Featured Sessions (Tabbed, District-style quick access) */}
+      <section className="bg-[#FAFAFC] border-b border-[#E6E1F0]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 lg:py-16">
           <Reveal>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
@@ -406,35 +423,66 @@ export function HomePage({
                 </div>
               ) : (
                 <div className="flex gap-4 sm:gap-5 overflow-x-auto pb-2 snap-x snap-mandatory -mx-6 px-6 lg:mx-0 lg:px-0 no-scrollbar">
-                  {upcomingEvents.map((evt) => (
-                    <article
-                      key={evt.id}
-                      onClick={() => navigate(`/events/${evt.slug}`)}
-                      className="shrink-0 w-[80vw] sm:w-[310px] md:w-[calc(33.333%-13.5px)] snap-start bg-white border border-[#E6E1F0] rounded-xl overflow-hidden flex flex-col cursor-pointer card-lift group"
-                    >
-                      <div className="aspect-[16/9] w-full overflow-hidden bg-[#F5F3FA]">
-                        <SafeImage
-                          src={evt.imageUrl}
-                          alt={evt.title}
-                          className="w-full h-full group-hover:scale-105 transition-transform duration-500"
-                        />
-                      </div>
-                      <div className="p-4.5 flex flex-col flex-1">
-                        <p className="text-[11px] font-medium text-[#5C5470]">
-                          {evt.format} · {EVENT_STATUS_LABELS[evt.eventStatus]}
-                        </p>
-                        <h3 className="mt-1 text-base font-bold text-[#30245D] leading-snug">
-                          {evt.title}
-                        </h3>
-                        <p className="mt-3 pt-3 border-t border-[#F5F3FA] text-xs font-semibold text-[#201B2B] tabular-nums flex items-center justify-between">
-                          <span>{evt.dateLabel}</span>
-                          <span className="text-[#30245D] inline-flex items-center gap-1">
-                            View <ArrowRight className="w-3.5 h-3.5" />
-                          </span>
-                        </p>
-                      </div>
-                    </article>
-                  ))}
+                  {upcomingEvents.map((evt) => {
+                    const canRegister = evt.eventStatus === 'registration_open';
+                    const dateTime = [evt.dateLabel, evt.timeLabel].filter(Boolean).join(' · ');
+                    return (
+                      <article
+                        key={evt.id}
+                        onClick={() => navigate(`/events/${evt.slug}`)}
+                        className="shrink-0 w-[82vw] sm:w-[320px] md:w-[calc(33.333%-13.5px)] snap-start bg-white border border-[#E6E1F0] rounded-2xl overflow-hidden flex flex-col cursor-pointer card-lift group"
+                      >
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#120D24]">
+                          <SafeImage
+                            src={evt.imageUrl}
+                            alt={evt.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-[#0D0919]/65 via-transparent to-transparent"
+                          />
+                          <p className="absolute bottom-3 left-4 text-xs font-semibold text-white/95">
+                            {evt.category} · {evt.format}
+                          </p>
+                        </div>
+                        <div className="p-4.5 flex flex-col flex-1">
+                          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#30245D] tabular-nums">
+                            <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                            <span>{dateTime || 'Date TBA'}</span>
+                          </p>
+                          <h3 className="mt-1.5 text-base font-extrabold text-[#201B2B] leading-snug line-clamp-2">
+                            {evt.title}
+                          </h3>
+                          <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#5C5470]">
+                            <MapPin className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{evt.venue || evt.format}</span>
+                          </p>
+                          <div className="mt-4 pt-3 border-t border-[#F0ECF7] flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#5C5470]">
+                              {EVENT_STATUS_LABELS[evt.eventStatus]}
+                            </span>
+                            {canRegister ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setRegisterEvent(evt);
+                                }}
+                                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#F4C542] text-[#201B2B] text-xs font-bold hover:bg-[#E5B42E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                Register <ArrowRight className="w-3 h-3" />
+                              </button>
+                            ) : (
+                              <span className="text-xs font-bold text-[#30245D] inline-flex items-center gap-1">
+                                View <ArrowRight className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )
             ) : (
@@ -560,12 +608,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 7. Partners & Collaborators (Home Page Only) */}
-      <Reveal>
-        <PartnersSection partners={partners} />
-      </Reveal>
-
-      {/* 7. Compact Get Involved Callout */}
+      {/* 8. Compact Get Involved Callout */}
       <section className="bg-[#F5F3FA]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-11 lg:py-14">
           <Reveal>
@@ -612,6 +655,24 @@ export function HomePage({
           </Reveal>
         </div>
       </section>
+
+      <QuickActionModal
+        open={Boolean(registerEvent)}
+        onClose={() => setRegisterEvent(null)}
+        title={registerEvent ? `Register: ${registerEvent.title}` : 'Register for Event'}
+        subtitle={
+          registerEvent
+            ? [registerEvent.dateLabel, registerEvent.timeLabel, registerEvent.venue || registerEvent.format]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+        mode="event"
+        relatedType="event"
+        relatedId={registerEvent?.id}
+        relatedTitle={registerEvent?.title}
+        defaultSubject={registerEvent ? `Event registration: ${registerEvent.title}` : 'Event registration'}
+      />
     </div>
   );
 }

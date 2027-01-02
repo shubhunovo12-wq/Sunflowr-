@@ -29,6 +29,7 @@ import {
 interface EventDetailPageProps {
   event?: SunflowrEvent;
   relatedCommunity?: Community;
+  isLoading?: boolean;
   isSaved: (kind: SavedItem['kind'], id: string) => boolean;
   onToggleSave: (item: Omit<SavedItem, 'key' | 'savedAt'>) => void;
 }
@@ -36,6 +37,7 @@ interface EventDetailPageProps {
 export function EventDetailPage({
   event,
   relatedCommunity,
+  isLoading = false,
   isSaved,
   onToggleSave,
 }: EventDetailPageProps) {
@@ -44,6 +46,21 @@ export function EventDetailPage({
   const [joinOpen, setJoinOpen] = useState(false);
 
   if (!event) {
+    if (isLoading) {
+      return (
+        <div className="max-w-5xl mx-auto px-6 lg:px-8 py-16 space-y-6 animate-pulse">
+          <div className="h-4 w-28 bg-[#E6E1F0] rounded" />
+          <div className="h-12 w-3/4 bg-[#E6E1F0] rounded-lg" />
+          <div className="h-6 w-1/2 bg-[#F5F3FA] rounded" />
+          <div className="aspect-[16/9] w-full bg-[#F5F3FA] rounded-2xl mt-8" />
+          <div className="space-y-3 pt-4">
+            <div className="h-4 w-full bg-[#F5F3FA] rounded" />
+            <div className="h-4 w-5/6 bg-[#F5F3FA] rounded" />
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-4xl mx-auto px-6 py-24 text-center">
         <h1 className="text-3xl font-bold text-[#30245D]">Event not found</h1>

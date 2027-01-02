@@ -17,6 +17,7 @@ import { formatFirestoreTime, type Article, type SavedItem } from '../types/sunf
 interface ArticleDetailPageProps {
   article?: Article;
   allArticles: Article[];
+  isLoading?: boolean;
   isSaved: (kind: SavedItem['kind'], id: string) => boolean;
   onToggleSave: (item: Omit<SavedItem, 'key' | 'savedAt'>) => void;
 }
@@ -24,6 +25,7 @@ interface ArticleDetailPageProps {
 export function ArticleDetailPage({
   article,
   allArticles,
+  isLoading = false,
   isSaved,
   onToggleSave,
 }: ArticleDetailPageProps) {
@@ -32,6 +34,17 @@ export function ArticleDetailPage({
   const [submitOpen, setSubmitOpen] = useState(false);
 
   if (!article) {
+    if (isLoading) {
+      return (
+        <div className="max-w-3xl mx-auto px-6 py-16 space-y-5 animate-pulse">
+          <div className="h-4 w-32 bg-[#E6E1F0] rounded" />
+          <div className="h-10 w-4/5 bg-[#E6E1F0] rounded-lg" />
+          <div className="h-5 w-1/2 bg-[#F5F3FA] rounded" />
+          <div className="aspect-[16/9] w-full bg-[#F5F3FA] rounded-2xl mt-6" />
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-3xl mx-auto px-6 py-20 text-center space-y-4">
         <h1 className="text-2xl font-extrabold text-[#30245D]">Article not found</h1>

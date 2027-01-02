@@ -3,7 +3,12 @@ import { CheckCircle2 } from 'lucide-react';
 import { submitNewsletterSubscription } from '../lib/dataService';
 import { isValidEmail } from '../types/sunflowr';
 
-export function NewsletterBar() {
+interface NewsletterBarProps {
+  variant?: 'default' | 'prashna';
+}
+
+export function NewsletterBar({ variant = 'default' }: NewsletterBarProps) {
+  const isPrashna = variant === 'prashna';
   const [email, setEmail] = useState('');
   const [trap, setTrap] = useState('');
   const [loadedAt] = useState<number>(() => Date.now());
@@ -43,7 +48,11 @@ export function NewsletterBar() {
 
   if (subscribed) {
     return (
-      <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#F4C542]">
+      <div
+        className={`inline-flex items-center gap-2 text-xs font-semibold ${
+          isPrashna ? 'text-[#E36A47]' : 'text-[#F4C542]'
+        }`}
+      >
         <CheckCircle2 className="w-4 h-4 shrink-0" />
         <span>Subscribed! Thank you for staying in touch.</span>
       </div>
@@ -70,22 +79,33 @@ export function NewsletterBar() {
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Your email for updates"
           aria-label="Email address for newsletter"
-          className="flex-1 min-w-0 px-3.5 py-2 text-sm rounded-lg bg-white/10 border border-white/25 text-white placeholder:text-white/60 focus:border-[#F4C542] focus:outline-none"
+          className={
+            isPrashna
+              ? 'flex-1 min-w-0 px-3.5 py-2.5 text-sm rounded-none bg-[#1B1A18] border border-[#F4F1EA]/25 text-[#F4F1EA] placeholder:text-[#A8A29E] focus:border-[#D94E28] focus:outline-none transition-colors'
+              : 'flex-1 min-w-0 px-3.5 py-2 text-sm rounded-lg bg-white/10 border border-white/25 text-white placeholder:text-white/60 focus:border-[#F4C542] focus:outline-none'
+          }
         />
         <button
           type="submit"
           disabled={submitting}
-          className="px-4 py-2 text-xs font-bold rounded-lg bg-[#F4C542] text-[#201B2B] hover:bg-[#E5B42E] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className={
+            isPrashna
+              ? 'px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] rounded-none bg-[#D94E28] text-[#F4F1EA] hover:bg-[#BE4120] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+              : 'px-4 py-2 text-xs font-bold rounded-lg bg-[#F4C542] text-[#201B2B] hover:bg-[#E5B42E] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+          }
         >
           {submitting ? 'Saving...' : 'Subscribe'}
         </button>
       </div>
       {error ? (
-        <p role="alert" className="text-[11px] text-[#F4C542]">
+        <p
+          role="alert"
+          className={`text-[11px] ${isPrashna ? 'text-[#E36A47]' : 'text-[#F4C542]'}`}
+        >
           {error}
         </p>
       ) : (
-        <p className="text-[11px] text-white/60">
+        <p className={`text-[11px] ${isPrashna ? 'text-[#A8A29E]' : 'text-white/60'}`}>
           Occasional event & community updates. Email only, kept private.
         </p>
       )}

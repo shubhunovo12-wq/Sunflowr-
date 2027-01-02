@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { MotionConfig } from 'framer-motion';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { SavedDrawer } from './components/SavedDrawer';
 import { SiteFooter } from './components/SiteFooter';
 import { SiteHeader } from './components/SiteHeader';
 import {
@@ -37,6 +36,7 @@ import { EventDetailPage } from './pages/EventDetailPage';
 import { EventsPage } from './pages/EventsPage';
 import { HomePage } from './pages/HomePage';
 import { LegalPage } from './pages/LegalPage';
+import { PrashnaPage } from './pages/PrashnaPage';
 
 const INITIAL_BUNDLE: PublicSiteBundle = {
   settings: DEFAULT_SITE_SETTINGS,
@@ -50,23 +50,28 @@ const INITIAL_BUNDLE: PublicSiteBundle = {
   articles: STARTER_ARTICLES,
   circleProposals: STARTER_CIRCLE_PROPOSALS,
   partners: [],
+  prashnaPosts: [],
   usingStarterFallback: true,
 };
 
 function SunflowrShell() {
   const { route } = useRouter();
   const [siteData, setSiteData] = useState<PublicSiteBundle>(INITIAL_BUNDLE);
+  const [siteDataLoaded, setSiteDataLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [savedOpen, setSavedOpen] = useState(false);
 
   const savedStore = useSavedItems();
 
   const fetchSiteData = useCallback(async () => {
-    const data = await loadPublicSiteData();
-    setSiteData(data);
+    try {
+      const data = await loadPublicSiteData();
+      setSiteData(data);
+    } finally {
+      setSiteDataLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -184,6 +189,7 @@ function SunflowrShell() {
       <ArticleDetailPage
         article={article}
         allArticles={siteData.articles}
+        isLoading={!siteDataLoaded}
         isSaved={savedStore.isSaved}
         onToggleSave={savedStore.toggleSave}
       />
@@ -216,6 +222,7 @@ function SunflowrShell() {
         community={community}
         groups={commGroups}
         relatedEvents={relEvents}
+        isLoading={!siteDataLoaded}
       />
     );
   } else if (route.path === '/events') {
@@ -236,10 +243,13 @@ function SunflowrShell() {
       <EventDetailPage
         event={event}
         relatedCommunity={relatedCommunity}
+        isLoading={!siteDataLoaded}
         isSaved={savedStore.isSaved}
         onToggleSave={savedStore.toggleSave}
       />
     );
+  } else if (route.path === '/prashna') {
+    pageView = <PrashnaPage />;
   } else if (route.path === '/contact') {
     pageView = (
       <ContactPage
@@ -253,20 +263,33 @@ function SunflowrShell() {
     pageView = <LegalPage type="terms" />;
   }
 
+  const isPrashna = route.path === '/prashna' || route.path.startsWith('/prashna/');
+
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#201B2B] pb-16 md:pb-0">
+    <div
+      className={`min-h-screen flex flex-col pb-16 md:pb-0 transition-colors ${
+        isPrashna ? 'bg-[#F4F1EA] text-[#111111]' : 'bg-white text-[#201B2B]'
+      }`}
+    >
       <SiteHeader
         announcementText={siteData.settings.announcementText}
-        savedCount={savedStore.savedItems.length}
         onOpenSearch={() => setSearchOpen(true)}
-        onOpenSaved={() => setSavedOpen(true)}
       />
-      <main className="flex-1">{pageView}</main>
+      <main className="flex-1">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={route.path}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {pageView}
+          </motion.div>
+        </AnimatePresence>
+      </main>
       <SiteFooter settings={siteData.settings} />
-      <MobileBottomNav
-        savedCount={savedStore.savedItems.length}
-        onOpenSaved={() => setSavedOpen(true)}
-      />
+      <MobileBottomNav />
 
       <GlobalSearchModal
         open={searchOpen}
@@ -277,13 +300,6 @@ function SunflowrShell() {
         events={siteData.events}
         articles={siteData.articles}
         circleProposals={siteData.circleProposals}
-      />
-
-      <SavedDrawer
-        open={savedOpen}
-        onClose={() => setSavedOpen(false)}
-        items={savedStore.savedItems}
-        onRemove={savedStore.removeSaved}
       />
     </div>
   );

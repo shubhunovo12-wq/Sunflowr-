@@ -9,7 +9,7 @@ import type {
 } from '../types/sunflowr';
 
 export const MEDIA_ASSETS = {
-  hero: '/src/assets/images/hero_sunflowr_community_1798560990786.jpg',
+  hero: '/src/assets/images/hero_lowkey_sunflowr_1798882747354.jpg',
   about: '/src/assets/images/about_education_circle_1798560991196.jpg',
   education: '/src/assets/images/community_education_volunteering_1798560991204.jpg',
   chess: '/src/assets/images/community_chess_circle_1798560992037.jpg',

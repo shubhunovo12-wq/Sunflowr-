@@ -557,5 +557,34 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(mediaId) && isAdmin();
     }
+
+    // --- PRASHNA – The Annual Dialogue Community Posts (4 official areas, zero PII) ---
+    function isValidPrashnaPost(data) {
+      return data.keys().hasAll(['title', 'message', 'area', 'format', 'authorName', 'authorRole', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'message', 'area', 'format', 'authorName', 'authorRole', 'status', 'createdAt', 'updatedAt'])
+        && isStr(data.title, 4, 140)
+        && isStr(data.message, 12, 1500)
+        && data.area in ['Dialogues & Discussions', 'Workshops', 'Q&A Sessions', 'Exhibitions']
+        && data.format in ['Annual Dialogue', 'Campus Dialogue']
+        && isStr(data.authorName, 2, 80)
+        && isStr(data.authorRole, 0, 80)
+        && data.status in ['pending', 'published', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /prashnaPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(postId) && isValidPrashnaPost(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId) && isValidPrashnaPost(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'title', 'message', 'area', 'format', 'authorName', 'authorRole', 'updatedAt']);
+      allow delete: if isValidId(postId) && isAdmin();
+    }
   }
 }

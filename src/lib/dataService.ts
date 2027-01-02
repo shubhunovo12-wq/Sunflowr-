@@ -46,6 +46,10 @@ import {
   type NewsletterSubscriber,
   type NewsletterSubscriberStatus,
   type Partner,
+  type PrashnaArea,
+  type PrashnaFormat,
+  type PrashnaPost,
+  type PrashnaPostStatus,
   type Program,
   type PublishStatus,
   type RelatedEntityType,
@@ -70,6 +74,7 @@ export interface PublicSiteBundle {
   articles: Article[];
   circleProposals: CircleProposal[];
   partners: Partner[];
+  prashnaPosts: PrashnaPost[];
   usingStarterFallback: boolean;
 }
 
@@ -88,6 +93,7 @@ export interface AdminSiteBundle {
   articleSubmissions: ArticleSubmission[];
   circleProposals: CircleProposal[];
   partners: Partner[];
+  prashnaPosts: PrashnaPost[];
   newsletterSubscribers: NewsletterSubscriber[];
   admins: AdminUserRecord[];
   hasDatabaseRecords: boolean;
@@ -112,6 +118,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       articlesSnap,
       circlesSnap,
       partnersSnap,
+      prashnaSnap,
     ] = await Promise.all([
       getDoc(doc(db, 'siteSettings', 'main')),
       getDoc(doc(db, 'sitePages', 'home')),
@@ -124,6 +131,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       getDocs(query(collection(db, 'articles'), where('status', '==', 'published'), limit(80))).catch(() => null),
       getDocs(query(collection(db, 'circleProposals'), where('status', 'in', ['open', 'ready', 'live']), limit(60))).catch(() => null),
       getDocs(query(collection(db, 'partners'), where('status', '==', 'published'), limit(60))).catch(() => null),
+      getDocs(query(collection(db, 'prashnaPosts'), where('status', '==', 'published'), limit(80))).catch(() => null),
     ]);
 
     const communities = commSnap.docs
@@ -158,6 +166,16 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
           .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99))
       : [];
 
+    const prashnaPosts = prashnaSnap
+      ? prashnaSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<PrashnaPost, 'id'>) }))
+          .sort((a, b) => {
+            const at = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            const bt = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            return bt - at;
+          })
+      : [];
+
     const dbHasContent =
       communities.length > 0 || programs.length > 0 || events.length > 0 || settingsSnap.exists();
 
@@ -179,6 +197,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       articles: articles.length > 0 ? articles : STARTER_ARTICLES,
       circleProposals: circleProposals.length > 0 ? circleProposals : STARTER_CIRCLE_PROPOSALS,
       partners,
+      prashnaPosts,
       usingStarterFallback: !dbHasContent,
     };
   } catch (error) {
@@ -195,6 +214,7 @@ export async function loadPublicSiteData(): Promise<PublicSiteBundle> {
       articles: STARTER_ARTICLES,
       circleProposals: STARTER_CIRCLE_PROPOSALS,
       partners: [],
+      prashnaPosts: [],
       usingStarterFallback: true,
     };
   }
@@ -254,6 +274,7 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
       articleSubsSnap,
       circlesSnap,
       partnersSnap,
+      prashnaSnap,
       newsletterSnap,
       adminsSnap,
     ] = await Promise.all([
@@ -271,6 +292,7 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
       getDocs(query(collection(db, 'articleSubmissions'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'circleProposals'), limit(120))),
       getDocs(query(collection(db, 'partners'), limit(100))),
+      getDocs(query(collection(db, 'prashnaPosts'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'newsletterSubscribers'), limit(300))).catch(() => null),
       getDocs(query(collection(db, 'admins'), limit(50))),
     ]);
@@ -328,6 +350,21 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
     const partners = partnersSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<Partner, 'id'>) }))
       .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    const prashnaPosts = prashnaSnap
+      ? prashnaSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<PrashnaPost, 'id'>) }))
+          .sort((a, b) => {
+            const order: Record<PrashnaPostStatus, number> = {
+              pending: 0,
+              published: 1,
+              archived: 2,
+            };
+            if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+            const at = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            const bt = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+            return bt - at;
+          })
+      : [];
     const newsletterSubscribers = newsletterSnap
       ? newsletterSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsletterSubscriber, 'id'>) }))
@@ -369,6 +406,7 @@ export async function loadAdminSiteData(): Promise<AdminSiteBundle> {
       articleSubmissions,
       circleProposals,
       partners,
+      prashnaPosts,
       newsletterSubscribers,
       admins,
       hasDatabaseRecords:
@@ -1232,6 +1270,54 @@ export async function removeNewsletterSubscriber(id: string): Promise<void> {
   }
 }
 
+// --- PRASHNA – The Annual Dialogue Community Posts ---
 
+export async function submitPublicPrashnaPost(payload: {
+  title: string;
+  message: string;
+  area: PrashnaArea;
+  format: PrashnaFormat;
+  authorName: string;
+  authorRole: string;
+}): Promise<string> {
+  const id = makeDocId('prashna');
+  const path = `prashnaPosts/${id}`;
+  try {
+    await setDoc(doc(db, 'prashnaPosts', id), {
+      title: payload.title.trim().slice(0, 140),
+      message: payload.message.trim().slice(0, 1500),
+      area: payload.area,
+      format: payload.format,
+      authorName: payload.authorName.trim().slice(0, 80),
+      authorRole: payload.authorRole.trim().slice(0, 80),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
 
+export async function setPrashnaPostStatus(
+  id: string,
+  status: PrashnaPostStatus
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'prashnaPosts', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `prashnaPosts/${id}`);
+  }
+}
 
+export async function removePrashnaPost(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'prashnaPosts', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `prashnaPosts/${id}`);
+  }
+}

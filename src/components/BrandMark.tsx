@@ -1,12 +1,25 @@
 interface BrandMarkProps {
   size?: number;
-  variant?: 'light' | 'dark';
+  variant?: 'light' | 'dark' | 'prashna' | 'prashna-light';
 }
 
 export function BrandMark({ size = 26, variant = 'dark' }: BrandMarkProps) {
-  const coreColor = variant === 'light' ? '#30245D' : '#30245D';
-  const rayColor = '#F4C542';
-  const ringColor = variant === 'light' ? '#FFFFFF' : '#30245D';
+  const isPrashna = variant === 'prashna' || variant === 'prashna-light';
+  const rayColor = isPrashna ? '#D94E28' : '#F4C542';
+  const ringColor =
+    variant === 'light'
+      ? '#FFFFFF'
+      : variant === 'prashna-light'
+        ? '#F4F1EA'
+        : variant === 'prashna'
+          ? '#111111'
+          : '#30245D';
+  const coreColor =
+    variant === 'prashna'
+      ? '#111111'
+      : variant === 'prashna-light'
+        ? '#F4F1EA'
+        : '#30245D';
 
   return (
     <svg

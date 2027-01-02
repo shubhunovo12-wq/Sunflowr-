@@ -16,18 +16,31 @@ interface CommunityDetailPageProps {
   community?: Community;
   groups: WhatsAppGroup[];
   relatedEvents: SunflowrEvent[];
+  isLoading?: boolean;
 }
 
 export function CommunityDetailPage({
   community,
   groups,
   relatedEvents,
+  isLoading = false,
 }: CommunityDetailPageProps) {
   const { navigate } = useRouter();
   const [selectedGroup, setSelectedGroup] = useState<WhatsAppGroup | null>(null);
   const [requestGroup, setRequestGroup] = useState<WhatsAppGroup | null>(null);
 
   if (!community) {
+    if (isLoading) {
+      return (
+        <div className="max-w-5xl mx-auto px-6 lg:px-8 py-16 space-y-6 animate-pulse">
+          <div className="h-4 w-32 bg-[#E6E1F0] rounded" />
+          <div className="h-12 w-2/3 bg-[#E6E1F0] rounded-lg" />
+          <div className="h-6 w-1/2 bg-[#F5F3FA] rounded" />
+          <div className="aspect-[16/9] w-full bg-[#F5F3FA] rounded-2xl mt-8" />
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-4xl mx-auto px-6 py-24 text-center">
         <h1 className="text-3xl font-bold text-[#30245D]">Community not found</h1>

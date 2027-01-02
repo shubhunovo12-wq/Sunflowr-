@@ -73,7 +73,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
   }, [partners, filter]);
 
   return (
-    <section className="bg-white border-b border-[#E6E1F0]">
+    <section className="bg-[#F5F3FA] border-b border-[#E6E1F0]">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12 lg:py-16">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
           <div>
@@ -107,7 +107,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
                   key={cat}
                   type="button"
                   onClick={() => setModalOpen(true)}
-                  className="shrink-0 w-[74vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start text-left p-5 rounded-xl bg-[#F5F3FA]/70 border border-dashed border-[#D3CBE5] hover:border-[#30245D]/50 hover:bg-[#F5F3FA] transition-colors cursor-pointer group"
+                  className="shrink-0 w-[74vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start text-left p-5 rounded-xl bg-white/85 border border-dashed border-[#D3CBE5] hover:border-[#30245D]/50 hover:bg-white transition-colors cursor-pointer group"
                 >
                   <span className="w-9 h-9 rounded-lg bg-white border border-[#E6E1F0] text-[#30245D] flex items-center justify-center mb-3 group-hover:bg-[#F4C542] group-hover:border-[#F4C542] transition-colors">
                     <Icon className="w-4 h-4" />
@@ -168,7 +168,7 @@ export function PartnersSection({ partners }: PartnersSectionProps) {
                 return (
                   <div
                     key={partner.id}
-                    className="shrink-0 w-[74vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start p-5 rounded-xl bg-[#F5F3FA]/55 border border-[#E6E1F0] flex flex-col justify-between gap-4 hover:border-[#30245D]/35 transition-colors"
+                    className="shrink-0 w-[74vw] sm:w-[240px] lg:w-[calc(25%-12px)] snap-start p-5 rounded-xl bg-white border border-[#E6E1F0] flex flex-col justify-between gap-4 hover:border-[#30245D]/35 transition-colors"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
